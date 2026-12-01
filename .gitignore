@@ -1,0 +1,3 @@
+# Python bytecode caches (Python recreates these when a program runs)
+__pycache__/
+*.py[cod]
