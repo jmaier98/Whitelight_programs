@@ -21,8 +21,8 @@ python main.py
 | `agent_tools.py`, `agent_worker.py` | Tools the agent can call, and the Ollama loop (server address at the top of `agent_worker.py`) |
 | `context.txt` | Operator norms the agent reads, one `[Section]` per tab (editable in the Context / Norms tab) |
 | `drivers/` | ESP301 (COM7), BTT rotation mounts (COM4), SP2500 (COM5), MLJ050 Z stage (COM8), Arduino (COM3), three SR830 lock-ins (GPIB 8, 7, 26), SR400 photon counter (GPIB 23), Keithley top gate (GPIB 24) and back gate (GPIB 22) |
-| `tabs/` | Instrument Controls, 2D Scan, Alignment, Gate Breakdown, Arduino |
-| `helpers/` | Electrode fitter (copied from `v2 controls`) and the state header writer |
+| `tabs/` | Instrument Controls, 2D Scan, 3D Scan, 4D Scan, Alignment, Gate Breakdown, Arduino |
+| `helpers/` | Electrode fitter (copied from `v2 controls`), the state header writer, and `scan_common.py` (shared by the scan tabs) |
 | `procedures/` | PDFs of standard procedures the agent can follow (needs `pip install pymupdf`) |
 
 ## Differences from the old programs
@@ -43,6 +43,20 @@ python main.py
 - **Camera** opens with DirectShow (`cv2.CAP_DSHOW`), like the new microscope's webcam tab,
   instead of OpenCV's slow Windows default. It starts off; press "Turn camera on" in the
   Arduino tab.
+
+## 3D and 4D scans
+
+Modelled on the new microscope's tabs, using this microscope's axes and 9-channel measurements.
+
+- **3D Scan**: X, Y, Z axes; 'X fast' / 'Y fast' (an XY image per Z layer) or 'Z fast' (a Z sweep at
+  every XY point). Shows the XY image of a chosen Z layer (or the mean over Z) and the Z profile
+  of a clicked pixel. Saves `.txt` (columns `Z Y X data…`), `.npz` (the full cube) and `.png`.
+- **4D Scan**: a spatial X/Y map with a full inner A/B scan at every pixel, repeated for averaging,
+  optional interleaved inner order, and alignment every N pixels or N inner points. Shows the map
+  (mean / max / min / peak-to-peak / std / value at one A,B index) and the inner scan of the live
+  or clicked pixel. Saves `.txt` (columns `Scan_Number Y X B A data…`), `.npz` and `.png`.
+
+Both show the scan size and the minimum time it will take before you start.
 
 ## Startup with missing instruments
 

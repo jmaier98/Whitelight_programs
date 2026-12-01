@@ -35,6 +35,8 @@ from controller import MicroscopeController
 from agent_worker import AgentWorker
 from tabs.instrument_controls_tab import InstrumentControlsTab
 from tabs.two_d_scan_tab import TwoDScanTab
+from tabs.three_d_scan_tab import ThreeDScanTab
+from tabs.four_d_scan_tab import FourDScanTab
 from tabs.alignment_tab import AlignmentTab
 from tabs.gate_breakdown_tab import GateBreakdownTab
 from tabs.arduino_tab import ArduinoTab
@@ -469,6 +471,8 @@ class MainWindow(QMainWindow):
         instrument_tabs = {
             "controls":       self.controls_tab,
             "2d_scan":        self.two_d_tab,
+            "3d_scan":        self.three_d_tab,
+            "4d_scan":        self.four_d_tab,
             "alignment":      self.alignment_tab,
             "gate_breakdown": self.gate_tab,
             "arduino":        self.arduino_tab,
@@ -517,6 +521,12 @@ class MainWindow(QMainWindow):
 
         self.two_d_tab = TwoDScanTab(self.controller, alignment_tab=self.alignment_tab)
         self.tabs.addTab(self.two_d_tab, "2D Scan")
+
+        self.three_d_tab = ThreeDScanTab(self.controller, alignment_tab=self.alignment_tab)
+        self.tabs.addTab(self.three_d_tab, "3D Scan")
+
+        self.four_d_tab = FourDScanTab(self.controller, alignment_tab=self.alignment_tab)
+        self.tabs.addTab(self.four_d_tab, "4D Scan")
         self.tabs.addTab(self.alignment_tab, "Alignment")
 
         self.gate_tab = GateBreakdownTab(self.controller)
@@ -539,7 +549,7 @@ class MainWindow(QMainWindow):
             self.agent_panel._worker.stop()
             self.agent_panel._worker.wait(3000)
         self.controller.request_stop_all()
-        for t in (self.two_d_tab, self.gate_tab):
+        for t in (self.two_d_tab, self.three_d_tab, self.four_d_tab, self.gate_tab):
             if t._thread is not None:
                 t._thread.join(timeout=5)
         self.arduino_tab.close()

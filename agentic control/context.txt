@@ -25,6 +25,18 @@
 - Autosave is on by default; set the folder and filename before long scans.
 
 
+[3D Scan]
+- Call get_3d_scan_settings first and report the 'size' (points and minimum time) before starting.
+- 'X fast'/'Y fast' takes an XY image per Z layer; 'Z fast' sweeps the Z axis at every XY point (good when Z is a delay or a gate and drift matters).
+- Wait per point is in SECONDS.
+
+
+[4D Scan]
+- A 4D scan is a spatial map (X, Y) with a full inner 2D scan (A, B) at every pixel; it is slow — report the 'size' and ask before starting anything over an hour.
+- Typical use: X/Y = stage position, A = 'Delay time (ps)', B = 'Waveplate angle (°)'. Use 'dummy' for B for a delay scan at every pixel.
+- Use alignment during long 4D scans; with 'inner points' it can re-align in the middle of a pixel.
+
+
 [Alignment]
 - Use "Reset origin" (run_alignment with set_origin=true) the first time on a sample or after moving the sample by hand.
 - Cuts must cross the whole feature; the default distance is 10 µm.

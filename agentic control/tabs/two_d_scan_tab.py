@@ -37,6 +37,7 @@ from matplotlib.figure import Figure
 
 from controller import N_CH
 from drivers.Keithley2400 import GateCurrentLimit
+from helpers.scan_common import compact_controls
 from helpers.state_header import instrument_state_lines
 
 TAB_NAME = "2D Scan"
@@ -217,7 +218,7 @@ class TwoDScanTab(QWidget):
         scroll = QScrollArea(); scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame); scroll.setWidget(ctrl_w)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setMinimumWidth(ctrl_w.sizeHint().width() + 20)
+        compact_controls(scroll, ctrl_w)
 
         # ── Plots ────────────────────────────────────────────────────────────
         self.fig = Figure(figsize=(9, 8), tight_layout=True, facecolor="#f5f5f5")

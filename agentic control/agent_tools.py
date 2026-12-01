@@ -90,6 +90,73 @@ TOOLS = [
           ".png). Never overwrites — a numeric suffix is added if needed.",
           {"filename": {"type": "string", "description": "Optional base filename (no extension)"}}),
 
+    _tool("get_3d_scan_settings",
+          "Return every 3D Scan tab setting plus the available axis names, measurement names "
+          "and data channels. A 3D scan has X, Y and Z axes (each can be any axis); fast axis "
+          "'X fast'/'Y fast' takes an XY image per Z layer, 'Z fast' sweeps Z at every XY point."),
+    _tool("set_3d_scan_settings",
+          "Configure any subset of the 3D Scan tab. Each axis takes start/end/step. wait_s and "
+          "z_reset_s are in SECONDS. All fields optional.",
+          {"fast_axis": {"type": "string", "description": "'X fast', 'Y fast' or 'Z fast'"},
+           "z_axis": {"type": "string"}, "x_axis": {"type": "string"}, "y_axis": {"type": "string"},
+           "z_start": {"type": "number"}, "z_end": {"type": "number"}, "z_step": {"type": "number"},
+           "x_start": {"type": "number"}, "x_end": {"type": "number"}, "x_step": {"type": "number"},
+           "y_start": {"type": "number"}, "y_end": {"type": "number"}, "y_step": {"type": "number"},
+           "measurement": {"type": "string"},
+           "wait_s": {"type": "number"}, "z_reset_s": {"type": "number"},
+           "line_cut_bg_start": {"type": "number"}, "line_cut_bg_end": {"type": "number"},
+           "align_enabled": {"type": "boolean"},
+           "align_every_n": {"type": "integer", "description": "Align every N XY points"},
+           "display_channel": {"type": "string", "description": "'data1'…'data9'"},
+           "image_view": {"type": "string", "description": "'Selected Z layer' or 'Mean over Z'"},
+           "folder": {"type": "string"}, "filename": {"type": "string"},
+           "notes": {"type": "string"}, "autosave": {"type": "boolean"}}),
+    _tool("run_3d_scan",
+          "Run the 3D scan with the current 3D Scan tab settings and wait for it to finish. "
+          "Returns a picture of the plots plus min/max/mean of the displayed channel. Check the "
+          "'size' from get_3d_scan_settings first — 3D scans can take hours."),
+    _tool("save_3d_scan", "Save the most recent 3D scan (.txt, .npz cube, .png).",
+          {"filename": {"type": "string"}}),
+
+    _tool("get_4d_scan_settings",
+          "Return every 4D Scan tab setting plus available axes, measurements, channels and map "
+          "reductions. A 4D scan is a spatial map (outer X, Y) with a full inner 2D scan over "
+          "two other axes (A, B — e.g. delay time and waveplate angle) at every pixel."),
+    _tool("set_4d_scan_settings",
+          "Configure any subset of the 4D Scan tab. Each axis takes start/end/step. wait_s and "
+          "inner_reset_s are in SECONDS. repeats = number of times the whole 4D scan is "
+          "repeated for averaging. All fields optional.",
+          {"spatial_fast_axis": {"type": "string", "description": "'X fast' or 'Y fast'"},
+           "inner_fast_axis": {"type": "string", "description": "'A fast' or 'B fast'"},
+           "x_axis": {"type": "string"}, "y_axis": {"type": "string"},
+           "a_axis": {"type": "string"}, "b_axis": {"type": "string"},
+           "x_start": {"type": "number"}, "x_end": {"type": "number"}, "x_step": {"type": "number"},
+           "y_start": {"type": "number"}, "y_end": {"type": "number"}, "y_step": {"type": "number"},
+           "a_start": {"type": "number"}, "a_end": {"type": "number"}, "a_step": {"type": "number"},
+           "b_start": {"type": "number"}, "b_end": {"type": "number"}, "b_step": {"type": "number"},
+           "interleave_a": {"type": "boolean",
+                            "description": "Visit A as -3,-1,1,3,2,0,-2 (coarse pass first)"},
+           "interleave_b": {"type": "boolean"},
+           "measurement": {"type": "string"},
+           "wait_s": {"type": "number"}, "inner_reset_s": {"type": "number"},
+           "repeats": {"type": "integer"},
+           "line_cut_bg_start": {"type": "number"}, "line_cut_bg_end": {"type": "number"},
+           "align_enabled": {"type": "boolean"}, "align_every_n": {"type": "integer"},
+           "align_basis": {"type": "string", "description": "'spatial pixels' or 'inner points'"},
+           "display_channel": {"type": "string"},
+           "map_reduction": {"type": "string",
+                             "description": "'mean','max','min','peak-to-peak','std','at (A idx, B idx)'"},
+           "pick_a_index": {"type": "integer"}, "pick_b_index": {"type": "integer"},
+           "show_average": {"type": "boolean"}, "follow_live_pixel": {"type": "boolean"},
+           "folder": {"type": "string"}, "filename": {"type": "string"},
+           "notes": {"type": "string"}, "autosave": {"type": "boolean"}}),
+    _tool("run_4d_scan",
+          "Run the 4D scan with the current settings and wait for it to finish. Returns a "
+          "picture (spatial map + inner scan of the last pixel) and min/max/mean of the "
+          "displayed channel. Total points = Nx*Ny*Na*Nb*repeats — check 'size' first."),
+    _tool("save_4d_scan", "Save the most recent 4D scan (.txt, .npz cube, .png).",
+          {"filename": {"type": "string"}}),
+
     _tool("get_alignment_settings",
           "Return the Alignment tab settings: cut start position, directions, distances, fit "
           "model, target position, and the current origin and X/Y offsets."),
@@ -219,6 +286,24 @@ def dispatch(controller: MicroscopeController, name: str, args: dict, tabs: dict
             case "save_2d_scan":
                 return {"status": "saved",
                         "path": tab("2d_scan", "2D Scan").save_data(args.get("filename") or None)}
+
+            case "get_3d_scan_settings" | "get_4d_scan_settings":
+                key = name[4:6]
+                return tab(f"{key}_scan", f"{key.upper()} Scan").get_settings()
+            case "set_3d_scan_settings" | "set_4d_scan_settings":
+                key = name[4:6]
+                return _settings_result(
+                    tab(f"{key}_scan", f"{key.upper()} Scan").apply_settings(args), args)
+            case "run_3d_scan" | "run_4d_scan":
+                key = name[4:6]
+                res = tab(f"{key}_scan", f"{key.upper()} Scan").run_scan_blocking()
+                if "error" in res:
+                    return res
+                return _image_result(res["png_b64"], res["stats"])
+            case "save_3d_scan" | "save_4d_scan":
+                key = name[5:7]
+                return {"status": "saved", "path": tab(f"{key}_scan", f"{key.upper()} Scan")
+                        .save_data(args.get("filename") or None)}
 
             case "get_alignment_settings":
                 return tab("alignment", "Alignment").get_settings()
