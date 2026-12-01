@@ -39,7 +39,8 @@ from tabs.three_d_scan_tab import ThreeDScanTab
 from tabs.four_d_scan_tab import FourDScanTab
 from tabs.alignment_tab import AlignmentTab
 from tabs.gate_breakdown_tab import GateBreakdownTab
-from tabs.arduino_tab import ArduinoTab
+from tabs.webcam_tab import WebcamTab
+from tabs.one_d_scan_tab import OneDScanTab
 
 CONTEXT_FILE = Path(__file__).parent / "context.txt"
 
@@ -475,7 +476,8 @@ class MainWindow(QMainWindow):
             "4d_scan":        self.four_d_tab,
             "alignment":      self.alignment_tab,
             "gate_breakdown": self.gate_tab,
-            "arduino":        self.arduino_tab,
+            "webcam":         self.webcam_tab,
+            "1d_scan":        self.one_d_tab,
         }
         self.agent_panel = AgentPanel(self.controller, self.tabs,
                                       instrument_tabs=instrument_tabs)
@@ -519,6 +521,9 @@ class MainWindow(QMainWindow):
         # Built first because the 2D scan aligns through it, but shown after it.
         self.alignment_tab = AlignmentTab(self.controller)
 
+        self.one_d_tab = OneDScanTab(self.controller, alignment_tab=self.alignment_tab)
+        self.tabs.addTab(self.one_d_tab, "1D Scan")
+
         self.two_d_tab = TwoDScanTab(self.controller, alignment_tab=self.alignment_tab)
         self.tabs.addTab(self.two_d_tab, "2D Scan")
 
@@ -532,8 +537,8 @@ class MainWindow(QMainWindow):
         self.gate_tab = GateBreakdownTab(self.controller)
         self.tabs.addTab(self.gate_tab, "Gate Breakdown")
 
-        self.arduino_tab = ArduinoTab(self.controller)
-        self.tabs.addTab(self.arduino_tab, "Arduino")
+        self.webcam_tab = WebcamTab(self.controller)
+        self.tabs.addTab(self.webcam_tab, "Webcam")
 
         self.context_tab = ContextTab()
         self.tabs.addTab(self.context_tab, "Context / Norms")
@@ -549,10 +554,10 @@ class MainWindow(QMainWindow):
             self.agent_panel._worker.stop()
             self.agent_panel._worker.wait(3000)
         self.controller.request_stop_all()
-        for t in (self.two_d_tab, self.three_d_tab, self.four_d_tab, self.gate_tab):
+        for t in (self.one_d_tab, self.two_d_tab, self.three_d_tab, self.four_d_tab, self.gate_tab):
             if t._thread is not None:
                 t._thread.join(timeout=5)
-        self.arduino_tab.close()
+        self.webcam_tab.close()
         self.context_tab.save_if_modified()
         self.state.save()
         try:

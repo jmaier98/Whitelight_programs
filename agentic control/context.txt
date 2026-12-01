@@ -16,6 +16,12 @@
 - Do not set a gate above 10 V without explicit operator instruction.
 
 
+[1D Scan]
+- Call get_1d_scan_settings first if unsure of axis or measurement names.
+- For time-delay scans use axis "Delay time (ps), wait for stage" (the plain "Delay time (ps)" axis does not wait for the stage).
+- Wait per point is in SECONDS. Averages = number of repeated scans.
+
+
 [2D Scan]
 - X is the fast axis, Y the slow axis. Wait per point is in SECONDS (default 0.5 s).
 - For spatial maps use X axis "X pos (µm)" and Y axis "Y pos (µm)".
@@ -53,6 +59,8 @@
 - Save every sweep (save_gate_sweep) — breakdown cannot be repeated on the same device.
 
 
-[Arduino]
+[Webcam]
 - Motor A is vertical, motor B horizontal; steps are relative moves.
 - The shutter / pellicle / beam-splitter states shown are what this program last commanded; the Arduino does not report them back.
+- X/Y in this tab move the ESP301 sample stage in µm (this microscope has no galvo); Z is the MLJ050 Z stage in mm.
+- After jogging, call capture_camera_frame to check where the spot is.

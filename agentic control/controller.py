@@ -350,6 +350,18 @@ class MicroscopeController:
                 lambda w, a: (_nan(st.get("x_offset_um")), _nan(st.get("y_offset_um")),
                               li.read_x(1)), {1})
 
+            # From the old OneDscanv6 program
+            add("X and Y Current",
+                ["Ix X (lockin 1)", "Iy X (lockin 2)", "Ix Y (lockin 1)", "Iy Y (lockin 2)"],
+                lambda w, a: (li.read_x(1), li.read_x(2), li.read_y(1), li.read_y(2)), {1, 2})
+
+            def _xyy(w, a):
+                xp, yp, yn = li.read_x(1), li.read_x(2), li.read_x(3)
+                return (xp, -(xp + yp + yn), yp, yn)
+            add("X+, Y+, and Y- Current",
+                ["Xcur+ (lockin 1)", "Xcur- (calc)", "Ycur+ (lockin 2)", "Ycur- (lockin 3)"],
+                _xyy, {1, 2, 3})
+
         if li is not None and pc is not None:
             def _counts_drr(w, a):
                 counts = pc.acquire()

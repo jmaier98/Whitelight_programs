@@ -50,6 +50,33 @@ TOOLS = [
           {"button": {"type": "string", "description": "Button label (case-insensitive)"}},
           ["button"]),
 
+    _tool("get_1d_scan_settings",
+          "Return every 1D Scan tab setting plus the available axes, measurements and the data "
+          "channels the selected measurement produces."),
+    _tool("set_1d_scan_settings",
+          "Configure any subset of the 1D Scan tab. start/end/step (or custom=true with "
+          "custom_values like '0, 1, 5'), averages = number of repeated scans, wait_s in "
+          "SECONDS. All fields optional.",
+          {"axis": {"type": "string"}, "measurement": {"type": "string"},
+           "start": {"type": "number"}, "end": {"type": "number"}, "step": {"type": "number"},
+           "custom": {"type": "boolean"}, "custom_values": {"type": "string"},
+           "averages": {"type": "integer"}, "wait_s": {"type": "number"},
+           "interleave": {"type": "boolean"},
+           "line_cut_bg_start": {"type": "number"}, "line_cut_bg_end": {"type": "number"},
+           "align_enabled": {"type": "boolean"}, "align_every_n": {"type": "integer"},
+           "plot_1_channel": {"type": "string"}, "plot_2_channel": {"type": "string"},
+           "averages_only": {"type": "boolean"},
+           "device": {"type": "string"}, "pump_power": {"type": "string"},
+           "pump_wavelength": {"type": "string"}, "probe_power": {"type": "string"},
+           "probe_wavelength": {"type": "string"}, "notes": {"type": "string"},
+           "folder": {"type": "string"}, "filename": {"type": "string"},
+           "autosave": {"type": "boolean"}}),
+    _tool("run_1d_scan",
+          "Run the 1D scan with the current 1D Scan tab settings and wait. Returns a plot and, "
+          "per data channel, min/max/mean of the average and the axis value at the maximum."),
+    _tool("save_1d_scan", "Save the most recent 1D scan (.txt + .png).",
+          {"filename": {"type": "string"}}),
+
     _tool("get_2d_scan_settings",
           "Return every 2D Scan tab setting plus the available axis names, measurement names "
           "and the data channels (data1…data9) the selected measurement produces. Call this "
@@ -204,9 +231,19 @@ TOOLS = [
     _tool("save_gate_sweep", "Save the most recent gate sweep (.txt + .png).",
           {"filename": {"type": "string"}}),
 
-    _tool("get_arduino_state",
-          "Return the Arduino-controlled hardware state (shutter, pellicle, beam splitter, "
-          "LED, steering motor step counts, camera) and the valid action names."),
+    _tool("get_webcam_state",
+          "Return the Webcam tab state: camera on/off, stage X/Y (µm) and Z (mm) positions, "
+          "jog step sizes, and the Arduino hardware (shutter, pellicle, beam splitter, LED, "
+          "steering motor step counts) with the valid action names."),
+    _tool("webcam_jog",
+          "Jog the sample stage while watching the camera: axis 'x' or 'y' (µm, ESP301 "
+          "stage) or 'z' (mm, Z stage), direction '+' or '-', count steps of the Webcam tab's "
+          "step size (or give step explicitly). Waits until the move is done. Use "
+          "capture_camera_frame afterwards to see the result.",
+          {"axis": {"type": "string"}, "direction": {"type": "string"},
+           "count": {"type": "integer", "default": 1},
+           "step": {"type": "number", "description": "Optional step (µm for x/y, mm for z)"}},
+          ["axis", "direction"]),
     _tool("arduino_action",
           "Run one Arduino action: open_shutter, close_shutter, insert_pellicle, "
           "remove_pellicle, insert_bs, remove_bs, release_a, release_b.",
@@ -287,6 +324,19 @@ def dispatch(controller: MicroscopeController, name: str, args: dict, tabs: dict
                 return {"status": "saved",
                         "path": tab("2d_scan", "2D Scan").save_data(args.get("filename") or None)}
 
+            case "get_1d_scan_settings":
+                return tab("1d_scan", "1D Scan").get_settings()
+            case "set_1d_scan_settings":
+                return _settings_result(tab("1d_scan", "1D Scan").apply_settings(args), args)
+            case "run_1d_scan":
+                res = tab("1d_scan", "1D Scan").run_scan_blocking()
+                if "error" in res:
+                    return res
+                return _image_result(res["png_b64"], res["stats"])
+            case "save_1d_scan":
+                return {"status": "saved",
+                        "path": tab("1d_scan", "1D Scan").save_data(args.get("filename") or None)}
+
             case "get_3d_scan_settings" | "get_4d_scan_settings":
                 key = name[4:6]
                 return tab(f"{key}_scan", f"{key.upper()} Scan").get_settings()
@@ -330,16 +380,19 @@ def dispatch(controller: MicroscopeController, name: str, args: dict, tabs: dict
                 return {"status": "saved", "path": tab("gate_breakdown", "Gate Breakdown")
                         .save_data(args.get("filename") or None)}
 
-            case "get_arduino_state":
-                return tab("arduino", "Arduino").get_settings()
+            case "get_webcam_state":
+                return tab("webcam", "Webcam").get_settings()
+            case "webcam_jog":
+                return tab("webcam", "Webcam").jog(args["axis"], args["direction"],
+                                                    int(args.get("count", 1)), args.get("step"))
             case "arduino_action":
-                return tab("arduino", "Arduino").run_action(str(args["action"]))
+                return tab("webcam", "Webcam").run_action(str(args["action"]))
             case "move_steering_motor":
-                return tab("arduino", "Arduino").move_motor(str(args["motor"]), int(args["steps"]))
+                return tab("webcam", "Webcam").move_motor(str(args["motor"]), int(args["steps"]))
             case "set_led":
-                return tab("arduino", "Arduino").set_led(int(args["brightness"]))
+                return tab("webcam", "Webcam").set_led(int(args["brightness"]))
             case "capture_camera_frame":
-                b64 = tab("arduino", "Arduino").capture_frame_b64()
+                b64 = tab("webcam", "Webcam").capture_frame_b64()
                 if b64 is None:
                     return {"error": "Could not capture a frame (no camera?)"}
                 return _image_result(b64, {"status": "Camera frame captured."})

@@ -85,6 +85,8 @@ def compact_controls(scroll, content, max_width: int = 500):
         combo.setMinimumContentsLength(12)
     scroll.setMinimumWidth(min(content.sizeHint().width() + 20, max_width))
     scroll.setMaximumWidth(max_width + 60)
+    # If the contents still do not fit, scroll sideways rather than cut them off.
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
 
 
 def channel_index(combo: QComboBox, want) -> int:

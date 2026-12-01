@@ -21,7 +21,7 @@ python main.py
 | `agent_tools.py`, `agent_worker.py` | Tools the agent can call, and the Ollama loop (server address at the top of `agent_worker.py`) |
 | `context.txt` | Operator norms the agent reads, one `[Section]` per tab (editable in the Context / Norms tab) |
 | `drivers/` | ESP301 (COM7), BTT rotation mounts (COM4), SP2500 (COM5), MLJ050 Z stage (COM8), Arduino (COM3), three SR830 lock-ins (GPIB 8, 7, 26), SR400 photon counter (GPIB 23), Keithley top gate (GPIB 24) and back gate (GPIB 22) |
-| `tabs/` | Instrument Controls, 2D Scan, 3D Scan, 4D Scan, Alignment, Gate Breakdown, Arduino |
+| `tabs/` | Instrument Controls, 1D Scan, 2D Scan, 3D Scan, 4D Scan, Alignment, Gate Breakdown, Webcam |
 | `helpers/` | Electrode fitter (copied from `v2 controls`), the state header writer, and `scan_common.py` (shared by the scan tabs) |
 | `procedures/` | PDFs of standard procedures the agent can follow (needs `pip install pymupdf`) |
 
@@ -41,8 +41,24 @@ python main.py
   axis. Its formula was the same as `Delay time (ps)` but it waited for the stage; that is
   now `Delay time (ps), wait for stage`.
 - **Camera** opens with DirectShow (`cv2.CAP_DSHOW`), like the new microscope's webcam tab,
-  instead of OpenCV's slow Windows default. It starts off; press "Turn camera on" in the
-  Arduino tab.
+  instead of OpenCV's slow Windows default. It starts off; press "Camera on" in the
+  Webcam tab.
+
+## Webcam tab (was the Arduino tab)
+
+Dark-themed. The camera (with an optional centre crosshair) beside jog controls for the sample
+stage X/Y (ESP301, µm; this microscope has no galvo, the stage moves the spot) and the Z stage
+(MLJ050, mm): arrow buttons with a choice of step, absolute Go boxes, and keyboard jogging
+(click the camera, then arrows = X/Y, Page Up/Down = Z, Shift = 10× step). Quick repeated clicks
+add up and the stage goes straight to the final position. "invert" boxes flip X or Y so the
+spot moves the way the arrow points on the image. The Arduino shutter, pellicle, beam splitter,
+LED and steering motors are on the same tab.
+
+## 1D Scan
+
+One axis against any measurement, averaged over repeated scans (individual scans shown faintly,
+the average in bold, or the average only), with interleaved order, custom values and alignment.
+Saves `.txt` with columns `ScanNumber X data…` (as the old OneDscanv6) plus `.png`.
 
 ## 3D and 4D scans
 
