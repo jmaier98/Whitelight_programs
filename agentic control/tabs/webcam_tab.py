@@ -14,7 +14,7 @@ Keyboard (click the camera first): arrow keys jog X/Y, Page Up / Page Down
 jog Z; hold Shift for 10× steps. Clicks pile up: five quick clicks move five
 steps, the stage just goes straight to the final position.
 
-The whole tab uses a dark theme.
+Light theme, like the rest of the program.
 """
 from __future__ import annotations
 
@@ -44,26 +44,10 @@ ACTIONS = {
     "release_a": "Release motor A", "release_b": "Release motor B",
 }
 
-DARK = """
-QWidget#webcamTab, QWidget#webcamTab QWidget { background:#1e1f22; color:#dcdcdc; }
-QWidget#webcamTab QGroupBox { border:1px solid #3c3f44; border-radius:4px; margin-top:10px; padding-top:6px; }
-QWidget#webcamTab QGroupBox::title { subcontrol-origin:margin; left:8px; padding:0 4px; color:#8ab4f8; }
-QWidget#webcamTab QPushButton { background:#2d3036; border:1px solid #4a4e55; border-radius:3px; padding:4px 8px; }
-QWidget#webcamTab QPushButton:hover { background:#383c43; }
-QWidget#webcamTab QPushButton:pressed { background:#4a4f58; }
-QWidget#webcamTab QPushButton:disabled { color:#6b6e73; }
-QWidget#webcamTab QPushButton#jog { font-size:15px; font-weight:bold; min-width:38px; min-height:30px; }
-QWidget#webcamTab QLineEdit, QWidget#webcamTab QComboBox { background:#2b2d31; border:1px solid #4a4e55;
-    border-radius:3px; padding:2px 4px; selection-background-color:#3d5a80; }
-QWidget#webcamTab QComboBox QAbstractItemView { background:#2b2d31; color:#dcdcdc; selection-background-color:#3d5a80; }
-QWidget#webcamTab QCheckBox::indicator { width:13px; height:13px; border:1px solid #6b6e73; background:#2b2d31; }
-QWidget#webcamTab QCheckBox::indicator:checked { background:#8ab4f8; }
-QWidget#webcamTab QSlider::groove:horizontal { height:4px; background:#4a4e55; }
-QWidget#webcamTab QSlider::handle:horizontal { background:#8ab4f8; width:12px; margin:-5px 0; border-radius:6px; }
-QWidget#webcamTab QLabel#camera { background:#000; border:1px solid #3c3f44; color:#6b6e73; }
-QWidget#webcamTab QLabel#readout { font-family:Consolas; font-size:12px; color:#a8e6a3; }
-QWidget#webcamTab QLabel#status { color:#c8c8c8; }
-QWidget#webcamTab QScrollArea { border:none; }
+STYLE = """
+QPushButton#jog { font-size:15px; font-weight:bold; min-width:38px; min-height:30px; }
+QLabel#camera { background:#e6e6e6; border:1px solid #c8c8c8; color:#666666; }
+QLabel#readout { font-family:Consolas; font-size:12px; color:#1a1a1a; }
 """
 
 
@@ -151,8 +135,7 @@ class WebcamTab(QWidget):
     def __init__(self, controller):
         super().__init__()
         self.setObjectName("webcamTab")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setStyleSheet(DARK)
+        self.setStyleSheet(STYLE)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self.controller = controller

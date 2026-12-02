@@ -580,9 +580,39 @@ class MainWindow(QMainWindow):
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 
+def _force_light_mode(app: QApplication):
+    """Keep every tab light even when Windows is set to dark mode.
+
+    Recent Qt versions follow the Windows colour scheme, which would make the
+    widgets dark next to the light plots and panels.
+    """
+    from PyQt6.QtGui import QPalette, QColor
+    try:
+        app.styleHints().setColorScheme(Qt.ColorScheme.Light)     # Qt 6.8+
+    except AttributeError:
+        pass
+    pal = QPalette()
+    R = QPalette.ColorRole
+    for role, colour in ((R.Window, "#f0f0f0"), (R.WindowText, "#1a1a1a"),
+                         (R.Base, "#ffffff"), (R.AlternateBase, "#f5f5f5"),
+                         (R.Text, "#1a1a1a"), (R.Button, "#f0f0f0"),
+                         (R.ButtonText, "#1a1a1a"), (R.BrightText, "#c0392b"),
+                         (R.Highlight, "#2980b9"), (R.HighlightedText, "#ffffff"),
+                         (R.ToolTipBase, "#ffffdc"), (R.ToolTipText, "#1a1a1a"),
+                         (R.PlaceholderText, "#8a8a8a"), (R.Link, "#2980b9"),
+                         (R.Light, "#ffffff"), (R.Midlight, "#e3e3e3"), (R.Mid, "#b8b8b8"),
+                         (R.Dark, "#a0a0a0"), (R.Shadow, "#707070")):
+        pal.setColor(role, QColor(colour))
+    disabled = QPalette.ColorGroup.Disabled
+    for role in (R.WindowText, R.Text, R.ButtonText):
+        pal.setColor(disabled, role, QColor("#9a9a9a"))
+    app.setPalette(pal)
+
+
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    _force_light_mode(app)
     win = MainWindow()
     win.show()
     sys.exit(app.exec())

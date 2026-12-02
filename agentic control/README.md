@@ -73,7 +73,7 @@ Scans get a "Temperature (K)" axis that waits to settle at each point, and "Temp
 
 ## Webcam tab (was the Arduino tab)
 
-Dark-themed. The camera (with a crosshair you can move by clicking or dragging on the image) beside jog controls for the sample
+The camera (with a crosshair you can move by clicking or dragging on the image) beside jog controls for the sample
 stage X/Y (ESP301, µm; this microscope has no galvo, the stage moves the spot) and the Z stage
 (MLJ050, mm): arrow buttons with a choice of step, absolute Go boxes, and keyboard jogging
 (click the camera, then arrows = X/Y, Page Up/Down = Z, Shift = 10× step). Quick repeated clicks
