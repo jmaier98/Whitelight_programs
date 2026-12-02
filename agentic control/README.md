@@ -55,7 +55,8 @@ the agent, and every scan tab (a scan whose Z range goes above it is refused bef
 ## Find Focus tab
 
 The new microscope's focus routine with this microscope's stage line cuts. At each Z height the
-stage goes to the cut start, then one ESP301 axis is sent to the end at a slow speed while its
+stage goes to the cut start, then one ESP301 axis is sent to the end (cut direction +X, -X, +Y or
+-Y, i.e. right, left, up or down) at a slow speed while its
 position is polled continuously and the lock-in read at every poll (the same method as the
 alignment routine). A sigmoid fit gives the spot size (25 %–75 % edge width). Rough heights from
 Z start, then fine heights around the best one; Z then goes back to the start and up to the best

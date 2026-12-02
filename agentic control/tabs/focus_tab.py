@@ -41,6 +41,8 @@ from helpers.scan_common import GuiCaller, compact_controls, figure_png_b64, hea
 from helpers.state_header import instrument_state_lines
 
 TAB_NAME = "Find Focus"
+# Direction of the line cut from its start point; first two characters are the key.
+CUT_DIRECTIONS = ["+X (right)", "-X (left)", "+Y (up)", "-Y (down)"]
 
 
 def _sigmoid(x, x0, w, a, b):
@@ -56,7 +58,8 @@ def fit_edge(x, y):
     m = np.isfinite(x) & np.isfinite(y)
     if m.sum() < 5:
         return None, None
-    xc, yc = x[m], y[m]
+    order = np.argsort(x[m])            # -X / -Y cuts are measured in decreasing position
+    xc, yc = x[m][order], y[m][order]
     span = float(xc.max() - xc.min())
     if span <= 0:
         return None, None
@@ -102,11 +105,13 @@ class FocusTab(QWidget):
 
         cut_box = QGroupBox("Line cut (stage, like the alignment cuts)")
         cf = QFormLayout(cut_box)
-        self.cut_axis = QComboBox(); self.cut_axis.addItems(["X", "Y"])
+        self.cut_dir = QComboBox(); self.cut_dir.addItems(CUT_DIRECTIONS)
+        self.cut_dir.setToolTip("Which way the stage moves during the cut, from the start point. "
+                                "Right/left/up/down as in the alignment cuts (+X is right, +Y is up).")
         self.x0 = QLineEdit(f"{float(st.get('x_pos_um', 0)):g}"); self.x0.setValidator(dv)
         self.y0 = QLineEdit(f"{float(st.get('y_pos_um', 0)):g}"); self.y0.setValidator(dv)
-        self.dist = QLineEdit("10"); self.dist.setValidator(dv)
-        self.dist.setToolTip("Cut length in µm along the cut axis; negative cuts the other way.")
+        self.dist = QLineEdit("10"); self.dist.setValidator(dv_pos)
+        self.dist.setToolTip("Cut length in µm, in the chosen direction.")
         self.speed = QLineEdit("0.85"); self.speed.setValidator(dv_pos)
         self.speed.setToolTip("Stage speed during the cut (µm/s). The alignment cuts use about "
                               "0.85 µm/s (X 0.005, Y 0.0033 ESP units/s).")
@@ -114,10 +119,10 @@ class FocusTab(QWidget):
         if self.lockins is not None:
             for n in self.lockins.present:
                 self.signal.addItems([f"Lock-in {n} X", f"Lock-in {n} R"])
-        cf.addRow("Cut along:", self.cut_axis)
+        cf.addRow("Cut direction:", self.cut_dir)
         cf.addRow("Start X (µm):", self.x0)
         cf.addRow("Start Y (µm):", self.y0)
-        cf.addRow("Cut distance (µm):", self.dist)
+        cf.addRow("Cut length (µm):", self.dist)
         cf.addRow("Cut speed (µm/s):", self.speed)
         cf.addRow("Signal:", self.signal)
 
@@ -196,8 +201,11 @@ class FocusTab(QWidget):
         if not self.signal.currentText():
             raise ValueError("No lock-in signal available.")
         try:
-            p = {"axis": self.cut_axis.currentText(), "x0": float(self.x0.text()),
-                 "y0": float(self.y0.text()), "dist": float(self.dist.text()),
+            direction = self.cut_dir.currentText()
+            p = {"direction": direction, "axis": direction[1],          # "X" or "Y"
+                 "sign": -1.0 if direction.startswith("-") else 1.0,
+                 "x0": float(self.x0.text()),
+                 "y0": float(self.y0.text()), "dist": abs(float(self.dist.text())),
                  "speed": float(self.speed.text()), "signal": self.signal.currentText(),
                  "z_start": float(self.z_start.text()), "n_rough": int(self.n_rough.text()),
                  "rough_step": float(self.rough_step.text()), "n_fine": int(self.n_fine.text()),
@@ -205,7 +213,7 @@ class FocusTab(QWidget):
         except ValueError as e:
             raise ValueError(f"Focus settings are not valid numbers: {e}")
         if p["dist"] == 0 or p["speed"] <= 0:
-            raise ValueError("Cut distance must be non-zero and speed > 0.")
+            raise ValueError("Cut length and speed must be greater than 0.")
         if p["n_rough"] < 1 or p["n_fine"] < 1:
             raise ValueError("Need at least one rough and one fine height.")
         # Highest Z the search could reach: top rough height + half the fine span.
@@ -259,12 +267,12 @@ class FocusTab(QWidget):
                 self.trace_sig.emit(stage, z, list(xs), list(rs))
 
         if p["axis"] == "X":
-            target = x_um_to_raw(p["x0"] + p["dist"] + ox)
+            target = x_um_to_raw(p["x0"] + p["sign"] * p["dist"] + ox)
             return self.esp.streamed_cut(1, target, p["speed"] / abs(X_SCALE), read,
                                          to_user=lambda raw: x_raw_to_um(raw) - ox,
                                          on_point=on_point, abort_flag=abort,
                                          max_points=n_polls)
-        target = y_um_to_raw(p["y0"] + p["dist"] + oy)
+        target = y_um_to_raw(p["y0"] + p["sign"] * p["dist"] + oy)
         return self.esp.streamed_cut(2, target, p["speed"] / abs(Y_SCALE), read,
                                      to_user=lambda raw: y_raw_to_um(raw) - oy,
                                      on_point=on_point, abort_flag=abort,
@@ -357,7 +365,7 @@ class FocusTab(QWidget):
             ax.legend(fontsize=8)
         title = "Line cut" if not stage else f"{stage.capitalize()} cut at Z = {z:.4f} mm"
         ax.set_title(title, fontsize=9)
-        ax.set_xlabel(f"{self.cut_axis.currentText()} position (µm)", fontsize=8)
+        ax.set_xlabel(f"{self.cut_dir.currentText()[1]} position (µm)", fontsize=8)
         ax.set_ylabel(self.signal.currentText() or "signal", fontsize=8)
         ax.grid(True, alpha=0.3); ax.tick_params(labelsize=7)
 
@@ -421,7 +429,7 @@ class FocusTab(QWidget):
         res = self.result or {}
         lines = ["Find focus — white-light microscope (agentic control)",
                  f"Date/Time: {time.strftime('%Y-%m-%d %H:%M:%S')}",
-                 f"Cut: {self.cut_axis.currentText()} from ({self.x0.text()}, {self.y0.text()}) µm, "
+                 f"Cut: {self.cut_dir.currentText()} from ({self.x0.text()}, {self.y0.text()}) µm, "
                  f"{self.dist.text()} µm at {self.speed.text()} µm/s, signal {self.signal.currentText()}",
                  f"Best Z (mm): {res.get('best_z_mm')}   spot size (µm): {res.get('spot_size_um')}",
                  "", *instrument_state_lines(self.controller), "",
@@ -443,7 +451,7 @@ class FocusTab(QWidget):
 
     # ── Agent API ────────────────────────────────────────────────────────────
 
-    _FIELDS = {"start_x_um": "x0", "start_y_um": "y0", "cut_distance_um": "dist",
+    _FIELDS = {"start_x_um": "x0", "start_y_um": "y0", "cut_length_um": "dist",
                "cut_speed_um_s": "speed", "z_start_mm": "z_start", "rough_heights": "n_rough",
                "rough_step_mm": "rough_step", "fine_heights": "n_fine", "fine_step_mm": "fine_step",
                "settle_s": "settle_s", "folder": "folder", "filename": "filename"}
@@ -451,7 +459,9 @@ class FocusTab(QWidget):
     def get_settings(self) -> dict:
         def _get():
             s = {k: getattr(self, f).text() for k, f in self._FIELDS.items()}
-            s.update({"cut_axis": self.cut_axis.currentText(), "signal": self.signal.currentText(),
+            s.update({"cut_direction": self.cut_dir.currentText()[:2],
+                      "cut_direction_options": [d[:2] for d in CUT_DIRECTIONS],
+                      "signal": self.signal.currentText(),
                       "signals_available": [self.signal.itemText(i) for i in range(self.signal.count())],
                       "z_max_mm": self.controller.z_max(), "running": self._busy(),
                       "last_result": self.result})
@@ -461,7 +471,17 @@ class FocusTab(QWidget):
     def apply_settings(self, s: dict) -> list[str]:
         def _apply():
             warnings = []
-            for key, combo in (("cut_axis", self.cut_axis), ("signal", self.signal)):
+            if "cut_direction" in s:
+                want = str(s["cut_direction"]).strip().upper().replace("−", "-")
+                if want in ("X", "Y"):
+                    want = "+" + want
+                match = [i for i, d in enumerate(CUT_DIRECTIONS) if d[:2] == want[:2]]
+                if match:
+                    self.cut_dir.setCurrentIndex(match[0])
+                else:
+                    warnings.append(f"'{s['cut_direction']}' is not a cut direction. Options: "
+                                    f"{[d[:2] for d in CUT_DIRECTIONS]}")
+            for key, combo in (("signal", self.signal),):
                 if key in s:
                     idx = combo.findText(str(s[key]))
                     if idx < 0:

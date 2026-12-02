@@ -259,15 +259,17 @@ TOOLS = [
           "the sample (works whether or not the live view is on)."),
 
     _tool("get_focus_settings",
-          "Return the Find Focus tab settings: the line cut (axis X or Y, start position, "
-          "distance and speed in µm, lock-in signal), the Z search (start, rough/fine heights "
-          "and steps in mm), the Z max height and the last result."),
+          "Return the Find Focus tab settings: the line cut (direction +X/-X/+Y/-Y, start "
+          "position, length and speed in µm, lock-in signal), the Z search (start, rough/fine "
+          "heights and steps in mm), the Z max height and the last result."),
     _tool("set_focus_settings",
-          "Configure any subset of the Find Focus tab. The cut must cross ONE edge (e.g. an "
+          "Configure any subset of the Find Focus tab. The cut starts at (start_x_um, "
+          "start_y_um) and runs cut_length_um in cut_direction; it must cross ONE edge (e.g. an "
           "electrode edge). All fields optional.",
-          {"cut_axis": {"type": "string", "description": "'X' or 'Y'"},
+          {"cut_direction": {"type": "string",
+                             "description": "'+X' (right), '-X' (left), '+Y' (up) or '-Y' (down)"},
            "start_x_um": {"type": "number"}, "start_y_um": {"type": "number"},
-           "cut_distance_um": {"type": "number", "description": "negative cuts the other way"},
+           "cut_length_um": {"type": "number", "description": "Cut length (µm, positive)"},
            "cut_speed_um_s": {"type": "number"}, "signal": {"type": "string"},
            "z_start_mm": {"type": "number"}, "rough_heights": {"type": "integer"},
            "rough_step_mm": {"type": "number"}, "fine_heights": {"type": "integer"},
