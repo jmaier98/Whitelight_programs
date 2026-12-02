@@ -41,6 +41,7 @@ from tabs.alignment_tab import AlignmentTab
 from tabs.gate_breakdown_tab import GateBreakdownTab
 from tabs.webcam_tab import WebcamTab
 from tabs.temperature_tab import TemperatureTab
+from tabs.powermeter_tab import PowerMeterTab
 from tabs.focus_tab import FocusTab
 from tabs.one_d_scan_tab import OneDScanTab
 
@@ -488,6 +489,7 @@ class MainWindow(QMainWindow):
             "gate_breakdown": self.gate_tab,
             "webcam":         self.webcam_tab,
             "temperature":    self.temperature_tab,
+            "powermeter":     self.powermeter_tab,
             "find_focus":     self.focus_tab,
             "1d_scan":        self.one_d_tab,
         }
@@ -503,7 +505,7 @@ class MainWindow(QMainWindow):
 
     def _show_instrument_report(self):
         """List what was found at startup: agent log, status bar (hover for detail)."""
-        rows = [f"{st:<8} {name:<9} {where}  {detail}"
+        rows = [f"{st:<8} {name:<10} {where}  {detail}"
                 for name, st, where, detail in self.im.report]
         self.agent_panel._log_line(f"[{_ts()}] Instruments at startup:\n  " + "\n  ".join(rows))
         for note in self.im.notes:
@@ -555,6 +557,9 @@ class MainWindow(QMainWindow):
         self.temperature_tab = TemperatureTab(self.controller)
         self.tabs.addTab(self.temperature_tab, "Temperature")
 
+        self.powermeter_tab = PowerMeterTab(self.controller)
+        self.tabs.addTab(self.powermeter_tab, "Power Meter")
+
         self.webcam_tab = WebcamTab(self.controller)
         self.tabs.addTab(self.webcam_tab, "Webcam")
 
@@ -577,6 +582,7 @@ class MainWindow(QMainWindow):
                 t._thread.join(timeout=5)
         self.webcam_tab.close()
         self.temperature_tab.close()
+        self.powermeter_tab.close()
         self.context_tab.save_if_modified()
         self.state.save()
         try:

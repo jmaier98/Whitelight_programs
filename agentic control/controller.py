@@ -267,6 +267,21 @@ class MicroscopeController:
                                    f"{timeout:.0f} s (last reading {temp:.3f} K)")
             time.sleep(1.0)
 
+    # ── Power meter ──────────────────────────────────────────────────────────
+
+    def pm_integration_s(self) -> float:
+        return max(0.0, float(self.state.settings.get("pm_integration_ms", 100.0))) / 1000.0
+
+    def set_pm_integration_ms(self, ms: float):
+        ms = float(ms)
+        if not 0.0 <= ms <= 60_000.0:
+            raise ValueError("integration time must be 0-60000 ms")
+        self.state.settings["pm_integration_ms"] = ms
+
+    def read_power_integrated(self, abort=None) -> tuple[float, float, int]:
+        """(mean µW, std µW, readings) averaged over the integration time."""
+        return self._need("PowerMeter").read_integrated(self.pm_integration_s(), abort)
+
     def set_wavelength(self, nm: float):
         self._need("SP2500").set_nm(float(nm))
 
@@ -535,6 +550,13 @@ class MicroscopeController:
             if li is not None:
                 add("deltaR/R and temperature", ["dR", "dR/R", "R", "T (K)"],
                     lambda w, a: (*_drr(w, a), ls.read_temperature()), {1, 2})
+
+        pm = self.get_instrument("PowerMeter")
+        if pm is not None:
+            def _power(w, a):
+                mean, std, n = pm.read_integrated(self.pm_integration_s(), a)
+                return (mean, std)
+            add("Power meter", ["P (µW)", "P std (µW)"], _power)
 
         add("random", ["rand1", "rand2", "rand3"],
             lambda w, a: (random.random(), random.random(), 100 * random.random()))

@@ -80,3 +80,10 @@
 - The shutter / pellicle / beam-splitter states shown are what this program last commanded; the Arduino does not report them back.
 - X/Y in this tab move the ESP301 sample stage in µm (this microscope has no galvo); Z is the MLJ050 Z stage in mm.
 - After jogging, call capture_camera_frame to check where the spot is.
+
+
+[Power Meter]
+- The power meter (Thorlabs PM16) is placed in the beam BY HAND; ask the operator to put it in (or take it out) rather than assuming where it is.
+- Powers are in µW. Each reading averages over the integration time (default 100 ms); the 'Power meter' scan measurement uses the same setting.
+- Set the wavelength to the laser wavelength before reporting a power.
+- There are no power tuners on this microscope.

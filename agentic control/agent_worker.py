@@ -41,8 +41,9 @@ and back gate voltages, photon-counter settings), run 1D, 2D, 3D and 4D scans wi
 against any other (a 4D scan is a spatial map with a full inner 2D scan at every pixel), \
 align to a feature (electrode) to correct stage drift, find focus, run gate breakdown sweeps, \
 operate the Arduino beam-path hardware (shutter, pellicle, beam splitter, LED, steering \
-motors), look through the sample camera while jogging the stage X/Y and Z, and \
-control the sample temperature (Lakeshore 335).
+motors), look through the sample camera while jogging the stage X/Y and Z, \
+control the sample temperature (Lakeshore 335), and read the power meter (placed in the \
+beam by hand).
 
 If the user asks to run, set up, or follow a named procedure or standard setup, first \
 call list_procedures, then get_procedure to load the written steps and reference images. \

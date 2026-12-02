@@ -76,6 +76,14 @@ DEFAULTS = {
     "temp_settle_s": 30.0,        # stays within the tolerance this long...
     "temp_timeout_s": 1800.0,     # ...or gives up after this long
     "temp_pause_during_scans": True,  # stop background Lakeshore reads while scans run
+    # Thorlabs PM16 power meter (placed in the beam by hand)
+    "pm_reference": None,         # VISA resource it was last found at
+    "pm_wavelength_nm": None,     # calibration wavelength
+    "pm_range_uw": "AUTO",        # 'AUTO' or the largest expected power (µW)
+    "pm_range_auto": None,        # read back from the meter...
+    "pm_range_upper_uw": None,    # ...current range upper limit (µW)
+    "pm_integration_ms": 100.0,   # each reading (live view and scans) averages this long
+    "pm_pause_during_scans": True,  # stop the live view while scans run
 }
 
 

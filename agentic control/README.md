@@ -20,8 +20,8 @@ python main.py
 | `instrument_manager.py` | Opens each instrument. **The `INSTRUMENTS` table at the top holds every port/address**; edit it when the setup changes, or set an entry to `False` to skip hardware that is not installed |
 | `agent_tools.py`, `agent_worker.py` | Tools the agent can call, and the Ollama loop (server address at the top of `agent_worker.py`) |
 | `context.txt` | Operator norms the agent reads, one `[Section]` per tab (editable in the Context / Norms tab) |
-| `drivers/` | ESP301 (COM7), BTT rotation mounts (COM4), SP2500 (COM5), MLJ050 Z stage (COM8), Arduino (COM3), three SR830 lock-ins (GPIB 8, 7, 26), SR400 photon counter (GPIB 23), Keithley top gate (GPIB 24) and back gate (GPIB 22) |
-| `tabs/` | Instrument Controls, 1D Scan, 2D Scan, 3D Scan, 4D Scan, Alignment, Find Focus, Gate Breakdown, Temperature, Webcam |
+| `drivers/` | ESP301 (COM7), BTT rotation mounts (COM4), SP2500 (COM5), MLJ050 Z stage (COM8), Arduino (COM3), three SR830 lock-ins (GPIB 8, 7, 26), SR400 photon counter (GPIB 23), Keithley top gate (GPIB 24) and back gate (GPIB 22), Lakeshore 335 (GPIB 12), Thorlabs PM16 power meter (USB) |
+| `tabs/` | Instrument Controls, 1D Scan, 2D Scan, 3D Scan, 4D Scan, Alignment, Find Focus, Gate Breakdown, Temperature, Power Meter, Webcam |
 | `helpers/` | Electrode fitter (copied from `v2 controls`), the state header writer, and `scan_common.py` (shared by the scan tabs) |
 | `procedures/` | PDFs of standard procedures the agent can follow (needs `pip install pymupdf`) |
 
@@ -73,6 +73,22 @@ pause automatically while any scan, gate sweep, alignment or focus search runs (
 a gap), so they add no GPIB traffic during measurements. Scans get a "Temperature (K)" axis that waits to settle at each point, and "Temperature" /
 "deltaR/R and temperature" measurements. Nothing on the controller is changed at startup.
 (The old program's manual-heater commands are not Model 335 commands; this uses OUTMODE/MOUT.)
+
+## Power Meter tab
+
+The new microscope's Thorlabs PM16 driver. The meter is placed in the beam by hand (no rail), and
+there are no power tuners (not enough rotation mounts). Start / Stop the live reading (big readout
+and rolling plot); set the wavelength (nm), the range (auto, or the largest power you expect in
+µW) and the **integration time (ms)**: every reading averages the power for that long (default
+100 ms). The scan tabs get a **"Power meter"** measurement (columns `P (µW)`, `P std (µW)`) that uses
+the same integration time. The live view pauses automatically while a scan runs (untick to keep
+it going). Wavelength, range and integration time are in the state and every data file header,
+and are put back on the meter at startup.
+
+The meter is found by searching USB (NI-VISA, then pyvisa-py if installed) for a PM16; the address
+found is remembered. It must be plugged in when the program starts. Changes from the new
+microscope's driver: wavelength uses `SENS:CORR:WAV` and auto range `SENS:POW:RANG:AUTO ON`
+(the documented Thorlabs commands).
 
 ## Webcam tab (was the Arduino tab)
 

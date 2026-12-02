@@ -306,6 +306,23 @@ TOOLS = [
     _tool("save_temperature_log", "Save the recorded temperature/heater log to a .txt file.",
           {"filename": {"type": "string"}}),
 
+    _tool("get_powermeter_settings",
+          "Return the Power Meter tab state (Thorlabs PM16, placed in the beam by hand): "
+          "whether the live reading is running, the last live power (µW), wavelength (nm), "
+          "range, and the integration time (ms) every reading averages over."),
+    _tool("set_powermeter_settings",
+          "Change the power meter: wavelength_nm (calibration wavelength), range ('AUTO' or "
+          "the largest expected power in µW), integration_ms (averaging time per reading, "
+          "also used by the 'Power meter' scan measurement), live (true starts the live "
+          "reading, false stops it), pause_during_scans. All fields optional.",
+          {"wavelength_nm": {"type": "number"}, "range": {"type": "string"},
+           "integration_ms": {"type": "number"}, "live": {"type": "boolean"},
+           "pause_during_scans": {"type": "boolean"}}),
+    _tool("read_power",
+          "Take one power reading (µW), averaged over the integration time. The power meter "
+          "is placed by hand, so the reading is only meaningful when the operator has put it "
+          "in the beam."),
+
     _tool("get_log", "Return the last N controller log lines.",
           {"last_n": {"type": "integer", "default": 20}}),
 ]
@@ -468,6 +485,13 @@ def dispatch(controller: MicroscopeController, name: str, args: dict, tabs: dict
             case "save_temperature_log":
                 return {"status": "saved", "path": tab("temperature", "Temperature")
                         .save_data(args.get("filename") or None)}
+
+            case "get_powermeter_settings":
+                return tab("powermeter", "Power Meter").get_settings()
+            case "set_powermeter_settings":
+                return _settings_result(tab("powermeter", "Power Meter").apply_settings(args), args)
+            case "read_power":
+                return tab("powermeter", "Power Meter").read_power()
 
             case "get_log":
                 return {"log": controller.get_log(int(args.get("last_n", 20)))}
