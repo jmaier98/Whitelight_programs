@@ -37,7 +37,7 @@ from matplotlib.figure import Figure
 
 from controller import N_CH, counts_as_scan
 from drivers.Keithley2400 import GateCurrentLimit
-from helpers.scan_common import compact_controls
+from helpers.scan_common import compact_controls, unique_name
 from helpers.state_header import instrument_state_lines
 
 TAB_NAME = "2D Scan"
@@ -559,16 +559,6 @@ class TwoDScanTab(QWidget):
         if path:
             self.folder.setText(path)
 
-    @staticmethod
-    def _unique_name(folder: str, base: str) -> str:
-        used = {os.path.splitext(f)[0] for f in os.listdir(folder)} if os.path.isdir(folder) else set()
-        if base not in used:
-            return base
-        i = 1
-        while f"{base}_{i}" in used:
-            i += 1
-        return f"{base}_{i}"
-
     def set_filename(self, name: str):
         self.filename.setText(name.strip())
 
@@ -586,7 +576,7 @@ class TwoDScanTab(QWidget):
         if base.lower().endswith(".txt"):
             base = base[:-4]
         os.makedirs(folder, exist_ok=True)
-        base = self._unique_name(folder, base)
+        base = unique_name(folder, base)
         self.filename.setText(base)
         txt_path = os.path.join(folder, base + ".txt")
 

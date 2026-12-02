@@ -30,6 +30,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
 from controller import counts_as_scan
+from helpers.scan_common import unique_name
 from helpers.state_header import instrument_state_lines
 
 TAB_NAME = "Gate Breakdown"
@@ -388,10 +389,7 @@ class GateBreakdownTab(QWidget):
             self.filename.setText(filename.strip())
         base = self.filename.text().strip() or "gate_sweep"
         os.makedirs(folder, exist_ok=True)
-        used = {os.path.splitext(f)[0] for f in os.listdir(folder)}
-        name, i = base, 1
-        while name in used:
-            name, i = f"{base}_{i}", i + 1
+        name = unique_name(folder, base)
         self.filename.setText(name)
         txt = os.path.join(folder, name + ".txt")
         self.fig.savefig(os.path.join(folder, name + ".png"), dpi=150)

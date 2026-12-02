@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import io
 import os
+import re
 import threading
 import warnings
 from contextlib import contextmanager
@@ -102,14 +103,22 @@ def channel_index(combo: QComboBox, want) -> int:
 
 
 def unique_name(folder: str, base: str) -> str:
-    """base, or base_1, base_2 … so no existing file is overwritten."""
+    """base, or the next free base_1, base_2 … so no existing file is overwritten.
+
+    The tabs put the saved name back in the filename box, so the next save
+    arrives here as e.g. 'scan_1'. Its number is treated as a counter, not
+    as part of the name: 'scan_1' (taken) gives 'scan_2', not 'scan_1_1'.
+    Only short counters (1-3 digits) are treated this way, so a name like
+    'run_20251203' becomes 'run_20251203_1'.
+    """
     used = {os.path.splitext(f)[0] for f in os.listdir(folder)} if os.path.isdir(folder) else set()
     if base not in used:
         return base
-    i = 1
-    while f"{base}_{i}" in used:
-        i += 1
-    return f"{base}_{i}"
+    m = re.fullmatch(r"(.+)_(\d{1,3})", base)
+    root = m.group(1) if m else base
+    pat = re.compile(re.escape(root) + r"_(\d+)")
+    n = max([int(mm.group(1)) for u in used if (mm := pat.fullmatch(u))] + [0]) + 1
+    return f"{root}_{n}"
 
 
 def figure_png_b64(fig, dpi: int = 70) -> str:

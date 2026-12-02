@@ -31,6 +31,13 @@ def _is_pm(idn: str) -> bool:
     return ID_MATCH in idn.upper() or ("THORLABS" in idn.upper() and ",PM" in idn.upper())
 
 
+def _backend_name(rm) -> str:
+    try:
+        return "pyvisa-py" if type(rm.visalib).__module__.startswith("pyvisa_py") else "NI-VISA"
+    except Exception:
+        return "VISA"
+
+
 class PowerMeter:
     def __init__(self, state, rm: pyvisa.ResourceManager | None = None, resource: str = "auto"):
         self.state = state
@@ -38,15 +45,22 @@ class PowerMeter:
         self.inst = None
         self.idn = ""
         self.resource = ""
-        managers = []
+        # The new microscope reaches its meter through pyvisa-py ('@py', raw USB
+        # via pyusb/libusb). NI-VISA only sees the meter when it is on a VISA
+        # (USBTMC) driver, so both are tried, and what each saw is reported.
+        managers, notes = [], []
         if rm is not None:
             managers.append(rm)
+        else:
+            try:
+                managers.append(pyvisa.ResourceManager())
+            except Exception as e:
+                notes.append(f"NI-VISA unavailable ({e})")
         try:
             managers.append(pyvisa.ResourceManager("@py"))
-        except Exception:
-            pass            # pyvisa-py not installed — the NI-VISA backend must find it
-        if not managers:
-            managers.append(pyvisa.ResourceManager())
+        except Exception as e:
+            notes.append(f"pyvisa-py not usable ({type(e).__name__}: {e}) — "
+                         "the new microscope uses it: pip install pyvisa-py pyusb libusb-package")
 
         # Try, in order: an explicit resource, the one remembered from last time, a search.
         wanted = [] if resource in (None, "", "auto") else [resource]
@@ -62,18 +76,21 @@ class PowerMeter:
                 break
         if self.inst is None:
             for m in managers:
+                label = _backend_name(m)
                 try:
                     found = list(m.list_resources("USB?*::INSTR"))
                 except Exception as e:
-                    errors.append(f"list: {e}")
+                    notes.append(f"{label}: could not list USB ({e})")
                     continue
+                notes.append(f"{label} saw: {', '.join(found) if found else 'no USB instruments'}")
                 for res in found:
                     if res not in wanted and self._try(m, res, errors):
                         break
                 if self.inst is not None:
                     break
         if self.inst is None:
-            raise RuntimeError("no Thorlabs PM16 found on USB — is it plugged in?")
+            detail = notes + [e for e in errors if not e.startswith(tuple(wanted))]
+            raise RuntimeError("no Thorlabs PM16 found on USB. " + "; ".join(detail))
         state.settings["pm_reference"] = self.resource
         self._w("SENS:POW:UNIT W")
         self._apply_saved()
