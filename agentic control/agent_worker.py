@@ -24,9 +24,13 @@ from agent_tools import TOOLS, dispatch
 OLLAMA_IP      = "10.82.5.167"
 OLLAMA_PORT    = 11434
 OLLAMA_MODEL   = "gemma4:26b"
-OLLAMA_NUM_CTX = 32768  # context window. Matches the server's OLLAMA_CONTEXT_LENGTH.
-                        # Large enough for multi-step procedures with reference images
-                        # plus the full tool schemas and conversation history.
+OLLAMA_NUM_CTX = 32768  # context window (tokens) requested on every call.
+                        # Matches the server's OLLAMA_CONTEXT_LENGTH and the new
+                        # microscope's program, which share the server: a request for a
+                        # different size makes Ollama reload the model. To raise it, change
+                        # the server and both programs together.
+                        # When the conversation outgrows this, Ollama drops the oldest
+                        # messages; the full log shows how much is used each turn.
 BASE_URL       = f"http://{OLLAMA_IP}:{OLLAMA_PORT}"
 
 SYSTEM_PROMPT = """\
@@ -74,6 +78,7 @@ class AgentWorker(QThread):
     turn_summary  = pyqtSignal(int, str)   # (turn#, summary)
     finished      = pyqtSignal(str)
     error         = pyqtSignal(str)
+    context_used  = pyqtSignal(int, int)    # (tokens in the prompt this turn, window size)
 
     def __init__(self, controller: MicroscopeController, task: str,
                  context: str = "", tabs: dict | None = None, parent=None):
@@ -119,6 +124,10 @@ class AgentWorker(QThread):
             except requests.RequestException as e:
                 self.error.emit(f"Ollama connection error: {e}")
                 return
+
+            # Ollama reports how many tokens the prompt (whole conversation) took.
+            if isinstance(data.get("prompt_eval_count"), int):
+                self.context_used.emit(data["prompt_eval_count"], OLLAMA_NUM_CTX)
 
             msg         = data.get("message", {})
             text        = (msg.get("content") or "").strip()

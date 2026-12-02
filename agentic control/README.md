@@ -67,7 +67,9 @@ it would go above the Z max height.
 Lakeshore 335 (GPIB 12, input A, heater output 1), as in the old `temperature_control_v2`:
 live temperature and heater plot, setpoint, "Set and wait" (waits until the temperature has
 settled), heater range, closed-loop PID or manual output %, PID values, and saving the log.
-Scans get a "Temperature (K)" axis that waits to settle at each point, and "Temperature" /
+The background reads (once per "Read every" interval) can be paused by hand, and by default
+pause automatically while any scan, gate sweep, alignment or focus search runs (the plot shows
+a gap), so they add no GPIB traffic during measurements. Scans get a "Temperature (K)" axis that waits to settle at each point, and "Temperature" /
 "deltaR/R and temperature" measurements. Nothing on the controller is changed at startup.
 (The old program's manual-heater commands are not Model 335 commands; this uses OUTMODE/MOUT.)
 

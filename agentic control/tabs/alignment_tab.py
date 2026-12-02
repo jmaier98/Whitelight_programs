@@ -31,6 +31,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
 from drivers.ESP301 import x_um_to_raw, y_um_to_raw, x_raw_to_um, y_raw_to_um
+from controller import counts_as_scan
 from helpers import electrode_fitter
 
 TAB_NAME = "Alignment"
@@ -233,6 +234,7 @@ class AlignmentTab(QWidget):
             return None
         return float(center), float(rmse), np.asarray(fit)
 
+    @counts_as_scan
     def run_alignment_blocking(self, set_origin: bool = False, stop_flag=None) -> dict:
         """Run both cuts and update origin/offsets. Safe to call from any thread.
 

@@ -35,7 +35,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from scipy.optimize import curve_fit
 
-from controller import ZLimitError
+from controller import ZLimitError, counts_as_scan
 from drivers.ESP301 import x_um_to_raw, y_um_to_raw, x_raw_to_um, y_raw_to_um, X_SCALE, Y_SCALE
 from helpers.scan_common import GuiCaller, compact_controls, figure_png_b64, header_text, unique_name
 from helpers.state_header import instrument_state_lines
@@ -281,6 +281,7 @@ class FocusTab(QWidget):
         self.heights.append((stage, z, spot))
         return spot
 
+    @counts_as_scan
     def _run(self, p) -> tuple[bool, str, dict | None]:
         self._stop[0] = False
         abort = lambda: self._stop[0]

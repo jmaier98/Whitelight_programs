@@ -291,13 +291,16 @@ TOOLS = [
           {"kelvin": {"type": "number"}}, ["kelvin"]),
     _tool("set_temperature_settings",
           "Change heater range ('off','low','medium','high'), heater mode ('closed loop' or "
-          "'manual' with manual_output_percent), PID ([P, I, D]) and/or the settle rule. "
-          "All fields optional.",
+          "'manual' with manual_output_percent), PID ([P, I, D]), the settle rule, and the "
+          "background temperature monitoring (monitoring_paused pauses it now; "
+          "pause_during_scans pauses it automatically while any scan, sweep, alignment or "
+          "focus search runs). All fields optional.",
           {"heater_range": {"type": "string"}, "heater_mode": {"type": "string"},
            "manual_output_percent": {"type": "number"},
            "pid": {"type": "array", "items": {"type": "number"}},
            "settle_tolerance_k": {"type": "number"}, "settle_time_s": {"type": "number"},
-           "settle_timeout_s": {"type": "number"}}),
+           "settle_timeout_s": {"type": "number"},
+           "monitoring_paused": {"type": "boolean"}, "pause_during_scans": {"type": "boolean"}}),
     _tool("save_temperature_log", "Save the recorded temperature/heater log to a .txt file.",
           {"filename": {"type": "string"}}),
 

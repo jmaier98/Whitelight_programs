@@ -36,7 +36,7 @@ from PyQt6.QtWidgets import (
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
-from controller import N_CH
+from controller import N_CH, counts_as_scan
 from drivers.Keithley2400 import GateCurrentLimit
 from helpers.scan_common import (
     GATE_CUT, GuiCaller, auto_clim, axis_values, channel_index, compact_controls, figure_png_b64,
@@ -306,6 +306,7 @@ class FourDScanTab(QWidget):
     def stop(self):
         self._stop[0] = True
 
+    @counts_as_scan
     def _run(self, p: dict) -> tuple[bool, str]:
         self._stop[0] = False
         abort = lambda: self._stop[0]

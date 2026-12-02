@@ -35,7 +35,7 @@ from PyQt6.QtWidgets import (
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
-from controller import N_CH
+from controller import N_CH, counts_as_scan
 from drivers.Keithley2400 import GateCurrentLimit
 from helpers.scan_common import compact_controls
 from helpers.state_header import instrument_state_lines
@@ -371,6 +371,7 @@ class TwoDScanTab(QWidget):
             self.controller.log(f"Alignment during scan failed: {res['error']} — continuing")
         return None
 
+    @counts_as_scan
     def _run(self, p: dict) -> tuple[bool, str]:
         """The scan loop. Runs in a worker thread (GUI) or the agent thread."""
         self._stop[0] = False

@@ -29,6 +29,7 @@ from PyQt6.QtWidgets import (
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
+from controller import counts_as_scan
 from helpers.state_header import instrument_state_lines
 
 TAB_NAME = "Gate Breakdown"
@@ -268,6 +269,7 @@ class GateBreakdownTab(QWidget):
     def stop(self):
         self._stop[0] = True
 
+    @counts_as_scan
     def _sweep(self, p) -> tuple[bool, str, float]:
         k = self.k[p["gate"]]
         other = self.k["back" if p["gate"] == "top" else "top"]

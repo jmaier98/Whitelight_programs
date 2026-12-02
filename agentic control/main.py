@@ -366,6 +366,7 @@ class AgentPanel(QWidget):
         self._worker.turn_summary.connect(self._on_turn_summary)
         self._worker.finished.connect(self._on_finished)
         self._worker.error.connect(self._on_error)
+        self._worker.context_used.connect(self._on_context_used)
         self._worker.start()
 
     def _stop(self):
@@ -407,6 +408,13 @@ class AgentPanel(QWidget):
 
     def _on_tool_called(self, name: str, compact: str):
         self._log_line(f"[tool]  {name}: {compact}")
+
+    def _on_context_used(self, used: int, window: int):
+        pct = 100.0 * used / window if window else 0.0
+        line = f"[context] {used:,} / {window:,} tokens ({pct:.0f} %)"
+        if pct >= 85:
+            line += " — nearly full: the oldest messages will start being dropped"
+        self._log_line(line)
 
     def _on_turn_summary(self, turn_num: int, summary: str):
         self.chat_box.add_turn(turn_num, summary)

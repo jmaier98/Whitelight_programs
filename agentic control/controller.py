@@ -12,10 +12,12 @@ It owns:
 """
 from __future__ import annotations
 
+import functools
 import math
 import random
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Callable, Dict, List
 
@@ -28,6 +30,19 @@ N_CH = 9   # data channels per scan point (the 4-channel dichroism needs 9)
 
 class ZLimitError(ValueError):
     """A Z move above the configured Z max height was refused."""
+
+
+def counts_as_scan(fn):
+    """Mark a tab method as a scan: while it runs, controller.scans_running() > 0.
+
+    The Temperature tab uses this to pause its background Lakeshore reads
+    during scans (when 'Pause during scans' is ticked).
+    """
+    @functools.wraps(fn)
+    def wrapper(self, *args, **kwargs):
+        with self.controller.scan_activity():
+            return fn(self, *args, **kwargs)
+    return wrapper
 
 
 class ScanSignals(QObject):
@@ -70,6 +85,24 @@ class MicroscopeController:
         # Serialises gate ramps: two tabs ramping the same Keithley at once
         # would fight over the setpoint.
         self._gate_lock = threading.Lock()
+        # Number of scans / sweeps / alignments / focus searches running now.
+        self._scans = 0
+        self._scans_lock = threading.Lock()
+
+    # ── Running-scan tracking ────────────────────────────────────────────────
+
+    @contextmanager
+    def scan_activity(self):
+        with self._scans_lock:
+            self._scans += 1
+        try:
+            yield
+        finally:
+            with self._scans_lock:
+                self._scans -= 1
+
+    def scans_running(self) -> int:
+        return self._scans
 
     # ── Logging / instruments / stop ─────────────────────────────────────────
 

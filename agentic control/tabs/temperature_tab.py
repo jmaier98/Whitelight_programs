@@ -25,7 +25,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QDoubleValidator, QFont
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QGridLayout, QGroupBox, QPushButton,
-    QLineEdit, QLabel, QComboBox, QMessageBox, QFileDialog, QScrollArea, QFrame,
+    QLineEdit, QLabel, QComboBox, QMessageBox, QFileDialog, QScrollArea, QFrame, QCheckBox,
 )
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -44,6 +44,7 @@ class TemperatureTab(QWidget):
     sample_sig = pyqtSignal(float, float, float)     # t, T, heater
     status_sig = pyqtSignal(str)
     refresh_sig = pyqtSignal()
+    monitor_sig = pyqtSignal(str)
 
     def __init__(self, controller):
         super().__init__()
@@ -125,8 +126,27 @@ class TemperatureTab(QWidget):
         self.filename = QLineEdit("temperature_log")
         save_btn = QPushButton("Save log"); save_btn.clicked.connect(self._save)
         browse = QPushButton("Browse…"); browse.clicked.connect(self._browse)
+        # Background reads can be paused, by hand or automatically while any
+        # scan / sweep / alignment / focus search runs. Scans that use the
+        # Temperature axis or a temperature measurement still read it themselves.
+        self.pause_chk = QCheckBox("Pause monitoring")
+        self.pause_chk.setToolTip("Stop the background temperature/heater reads.")
+        self.pause_scans_chk = QCheckBox("Pause automatically during scans")
+        self.pause_scans_chk.setToolTip(
+            "Stop the background reads while any scan, gate sweep, alignment or focus search "
+            "runs, so they add no GPIB traffic; they resume when it finishes. A scan that uses "
+            "the Temperature axis or a temperature measurement still reads the Lakeshore itself.")
+        self.pause_scans_chk.setChecked(bool(self.state.settings.get("temp_pause_during_scans", True)))
+        self._paused = False
+        self._pause_during_scans = self.pause_scans_chk.isChecked()
+        self.pause_chk.toggled.connect(self._on_pause_toggled)
+        self.pause_scans_chk.toggled.connect(self._on_pause_scans_toggled)
+        self.monitor_lbl = QLabel("Monitoring.")
         plf.addRow("Window (s):", self.window)
         plf.addRow("Read every (s):", self.interval)
+        plf.addRow(self.pause_chk)
+        plf.addRow(self.pause_scans_chk)
+        plf.addRow(self.monitor_lbl)
         plf.addRow(clear_btn)
         frow = QHBoxLayout(); frow.addWidget(self.folder); frow.addWidget(browse)
         plf.addRow("Folder:", frow)
@@ -160,6 +180,7 @@ class TemperatureTab(QWidget):
         self.sample_sig.connect(self._on_sample, Qt.ConnectionType.QueuedConnection)
         self.status_sig.connect(self.status_lbl.setText, Qt.ConnectionType.QueuedConnection)
         self.refresh_sig.connect(self._refresh_info, Qt.ConnectionType.QueuedConnection)
+        self.monitor_sig.connect(self._on_monitor_state, Qt.ConnectionType.QueuedConnection)
         controller.scan_signals.stop_all.connect(self.stop, Qt.ConnectionType.DirectConnection)
 
         if self.ls is not None:
@@ -170,12 +191,52 @@ class TemperatureTab(QWidget):
 
     # ── Polling ──────────────────────────────────────────────────────────────
 
+    def monitoring_state(self) -> str:
+        if self.ls is None:
+            return "not connected"
+        if self._paused:
+            return "paused"
+        if self._pause_during_scans and self.controller.scans_running():
+            return "paused (scan running)"
+        return "monitoring"
+
     def _poll(self):
+        last_state = None
         while self._running:
+            state = self.monitoring_state()
+            if state != last_state:
+                self.monitor_sig.emit(state)
+                if state != "monitoring" and last_state == "monitoring":
+                    # Break the plotted line so the pause shows as a gap.
+                    self.sample_sig.emit(time.time(), math.nan, math.nan)
+                last_state = state
+            if state != "monitoring":
+                time.sleep(0.2)
+                continue
             t = time.time()
             temp, heat = self.ls.read_temperature(), self.ls.read_heater()
             self.sample_sig.emit(t, temp, heat)
-            time.sleep(max(0.0, self._interval - (time.time() - t)))
+            # Sleep in short slices so a pause takes effect within 0.2 s.
+            while self._running and time.time() - t < self._interval:
+                if self.monitoring_state() != "monitoring":
+                    break
+                time.sleep(0.05)
+
+    def _on_pause_toggled(self, on: bool):
+        self._paused = bool(on)
+        self.controller.log(f"Temperature monitoring {'paused' if on else 'resumed'}")
+
+    def _on_pause_scans_toggled(self, on: bool):
+        self._pause_during_scans = bool(on)
+        self.state.settings["temp_pause_during_scans"] = bool(on)
+        self.controller.save_state()
+
+    def _on_monitor_state(self, state: str):
+        self.monitor_lbl.setText({"monitoring": "Monitoring.",
+                                  "paused": "Monitoring paused.",
+                                  "paused (scan running)": "Monitoring paused while a scan runs.",
+                                  }.get(state, state))
+        self.monitor_lbl.setStyleSheet("" if state == "monitoring" else "color:#b9770e; font-weight:bold;")
 
     def _set_interval(self, text):
         try:
@@ -378,10 +439,15 @@ class TemperatureTab(QWidget):
 
     def get_settings(self) -> dict:
         st = self.state.settings
-        last_t = self.temp[-1] if self.temp else None
+
+        def last_finite(seq):        # pauses leave NaN gap markers in the log
+            return next((v for v in reversed(seq) if math.isfinite(v)), None)
+
         return {
             "lakeshore_connected": self.ls is not None,
-            "temperature_k": last_t, "heater_percent": self.heat[-1] if self.heat else None,
+            "temperature_k": last_finite(self.temp), "heater_percent": last_finite(self.heat),
+            "monitoring": self.monitoring_state(),
+            "monitoring_paused": self._paused, "pause_during_scans": self._pause_during_scans,
             "setpoint_k": st.get("temp_setpoint_k"), "heater_range": st.get("heater_range"),
             "heater_range_options": list(RANGES.values()), "heater_mode": st.get("heater_mode"),
             "pid": st.get("temp_pid"),
@@ -390,9 +456,17 @@ class TemperatureTab(QWidget):
         }
 
     def apply_settings(self, s: dict) -> list[str]:
-        """Heater range / mode / PID / settle rule. The setpoint goes through set_temperature."""
+        """Heater range / mode / PID / settle rule / monitoring pause.
+
+        The setpoint goes through set_temperature.
+        """
         warnings = []
         ls = self.ls
+        # The checkboxes live on the GUI thread; their handlers set the flags.
+        for key, chk in (("monitoring_paused", self.pause_chk),
+                         ("pause_during_scans", self.pause_scans_chk)):
+            if key in s:
+                self._gui.call(lambda c=chk, v=bool(s[key]): c.setChecked(v))
         st = self.state.settings
         for key, state_key in (("settle_tolerance_k", "temp_tolerance_k"),
                                ("settle_time_s", "temp_settle_s"), ("settle_timeout_s", "temp_timeout_s")):

@@ -75,6 +75,7 @@ DEFAULTS = {
     "temp_tolerance_k": 0.5,      # a temperature scan axis waits until |T - setpoint|
     "temp_settle_s": 30.0,        # stays within the tolerance this long...
     "temp_timeout_s": 1800.0,     # ...or gives up after this long
+    "temp_pause_during_scans": True,  # stop background Lakeshore reads while scans run
 }
 
 

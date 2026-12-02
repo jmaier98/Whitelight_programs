@@ -71,6 +71,7 @@
 - The Lakeshore 335 reads sensor input A and drives heater output 1.
 - set_temperature waits until the temperature has settled; tell the operator it may take a long time.
 - Do not change the heater range, mode or PID unless the operator asks.
+- Background temperature monitoring pauses automatically during scans by default (pause_during_scans); scans that use the Temperature axis or a temperature measurement still read the Lakeshore themselves.
 - A "Temperature (K)" scan axis waits for the temperature to settle at every point — estimate the total time before starting.
 
 
