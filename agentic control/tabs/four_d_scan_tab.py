@@ -273,6 +273,8 @@ class FourDScanTab(QWidget):
             raise ValueError(f"Range / timing values are not valid: {e}")
         if p["repeats"] < 1:
             raise ValueError("Repeats must be at least 1.")
+        for k in "XYAB":                                 # e.g. Z above the max height
+            self.controller.validate_axis_values(names[k], vals[k])
         p.update({
             "axes": names, "vals": vals,
             "vals2": {k: second_values(names[k], vals[k], bg0, bg1) for k in "XYAB"},
@@ -296,7 +298,7 @@ class FourDScanTab(QWidget):
         try:
             p = self._collect()
         except ValueError as e:
-            QMessageBox.warning(self, "Input error", str(e))
+            QMessageBox.warning(self, "Refused" if str(e).startswith("Refused") else "Input error", str(e))
             return
         self._thread = threading.Thread(target=self._run, args=(p,), daemon=True)
         self._thread.start()

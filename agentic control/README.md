@@ -21,7 +21,7 @@ python main.py
 | `agent_tools.py`, `agent_worker.py` | Tools the agent can call, and the Ollama loop (server address at the top of `agent_worker.py`) |
 | `context.txt` | Operator norms the agent reads, one `[Section]` per tab (editable in the Context / Norms tab) |
 | `drivers/` | ESP301 (COM7), BTT rotation mounts (COM4), SP2500 (COM5), MLJ050 Z stage (COM8), Arduino (COM3), three SR830 lock-ins (GPIB 8, 7, 26), SR400 photon counter (GPIB 23), Keithley top gate (GPIB 24) and back gate (GPIB 22) |
-| `tabs/` | Instrument Controls, 1D Scan, 2D Scan, 3D Scan, 4D Scan, Alignment, Gate Breakdown, Webcam |
+| `tabs/` | Instrument Controls, 1D Scan, 2D Scan, 3D Scan, 4D Scan, Alignment, Find Focus, Gate Breakdown, Temperature, Webcam |
 | `helpers/` | Electrode fitter (copied from `v2 controls`), the state header writer, and `scan_common.py` (shared by the scan tabs) |
 | `procedures/` | PDFs of standard procedures the agent can follow (needs `pip install pymupdf`) |
 
@@ -44,9 +44,36 @@ python main.py
   instead of OpenCV's slow Windows default. It starts off; press "Camera on" in the
   Webcam tab.
 
+## Z max height
+
+"Z max height (mm)" in the Instrument Controls tab is the highest Z the program will move the
+Z stage to; set it for each configuration of the instrument (default 48 mm, the stage travel).
+It is saved in the state and every data file header. Any Z move above it is refused with a
+pop-up and the stage does not move: the Instrument Controls Z entry, Webcam jogs and Go box,
+the agent, and every scan tab (a scan whose Z range goes above it is refused before it starts).
+
+## Find Focus tab
+
+The new microscope's focus routine with this microscope's stage line cuts. At each Z height the
+stage goes to the cut start, then one ESP301 axis is sent to the end at a slow speed while its
+position is polled continuously and the lock-in read at every poll (the same method as the
+alignment routine). A sigmoid fit gives the spot size (25 %–75 % edge width). Rough heights from
+Z start, then fine heights around the best one; Z then goes back to the start and up to the best
+height (same approach direction, to cancel backlash). The search is refused before it starts if
+it would go above the Z max height.
+
+## Temperature tab
+
+Lakeshore 335 (GPIB 12, input A, heater output 1), as in the old `temperature_control_v2`:
+live temperature and heater plot, setpoint, "Set and wait" (waits until the temperature has
+settled), heater range, closed-loop PID or manual output %, PID values, and saving the log.
+Scans get a "Temperature (K)" axis that waits to settle at each point, and "Temperature" /
+"deltaR/R and temperature" measurements. Nothing on the controller is changed at startup.
+(The old program's manual-heater commands are not Model 335 commands; this uses OUTMODE/MOUT.)
+
 ## Webcam tab (was the Arduino tab)
 
-Dark-themed. The camera (with an optional centre crosshair) beside jog controls for the sample
+Dark-themed. The camera (with a crosshair you can move by clicking or dragging on the image) beside jog controls for the sample
 stage X/Y (ESP301, µm; this microscope has no galvo, the stage moves the spot) and the Z stage
 (MLJ050, mm): arrow buttons with a choice of step, absolute Go boxes, and keyboard jogging
 (click the camera, then arrows = X/Y, Page Up/Down = Z, Shift = 10× step). Quick repeated clicks

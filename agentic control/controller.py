@@ -26,6 +26,10 @@ from drivers.Keithley2400 import GateCurrentLimit
 N_CH = 9   # data channels per scan point (the 4-channel dichroism needs 9)
 
 
+class ZLimitError(ValueError):
+    """A Z move above the configured Z max height was refused."""
+
+
 class ScanSignals(QObject):
     # 2D scan driven by the agent — the 2D tab plots it live
     scan_2d_configured = pyqtSignal(object)          # settings dict
@@ -156,8 +160,79 @@ class MicroscopeController:
 
     # ── Z stage, spectrometer, rotation mounts ───────────────────────────────
 
+    def z_max(self) -> float:
+        return float(self.state.settings.get("z_max_mm", 48.0))
+
+    def check_z(self, z_mm: float):
+        """Refuse any Z above the configured max height (ZLimitError)."""
+        z_mm, z_max = float(z_mm), self.z_max()
+        if z_mm > z_max + 1e-9:
+            raise ZLimitError(
+                f"Refused: Z = {z_mm:g} mm is above the Z max height of {z_max:g} mm "
+                f"(set in the Instrument Controls tab). The Z stage was not moved.")
+
+    def set_z_max(self, z_max_mm: float):
+        z_max_mm = float(z_max_mm)
+        if not 0.0 < z_max_mm <= 48.0:
+            raise ValueError("Z max height must be between 0 and 48 mm (the stage travel)")
+        self.state.settings["z_max_mm"] = z_max_mm
+        self.log(f"Z max height set to {z_max_mm:g} mm")
+        z_now = self.state.settings.get("z_pos_mm")
+        if z_now is not None and float(z_now) > z_max_mm:
+            self.log(f"Note: Z is currently at {float(z_now):g} mm, above the new max — "
+                     "it was not moved; any move must now go to or below the max.")
+
     def set_z(self, z_mm: float):
+        self.check_z(z_mm)
         self._need("ZStage").move_mm(float(z_mm))
+
+    def validate_axis_values(self, axis_name: str, values) -> None:
+        """Called by scan tabs before starting: refuse a scan that would break a limit."""
+        if axis_name == "Z pos (mm)" and len(values):
+            top = float(max(values))
+            if top > self.z_max() + 1e-9:
+                raise ZLimitError(
+                    f"Refused: the scan goes up to Z = {top:g} mm, above the Z max height of "
+                    f"{self.z_max():g} mm (set in the Instrument Controls tab). Nothing was moved.")
+
+    # ── Temperature (Lakeshore 335) ──────────────────────────────────────────
+
+    def set_temperature_blocking(self, kelvin: float, abort=None, status_cb=None) -> float:
+        """Set the setpoint and wait until the temperature has settled there.
+
+        Settled = within temp_tolerance_k of the setpoint continuously for
+        temp_settle_s; gives up (TimeoutError) after temp_timeout_s. All three
+        are in the state and editable on the Temperature tab.
+        """
+        ls = self._need("Lakeshore")
+        st = self.state.settings
+        tol = float(st.get("temp_tolerance_k", 0.5))
+        settle = float(st.get("temp_settle_s", 30.0))
+        timeout = float(st.get("temp_timeout_s", 1800.0))
+        kelvin = float(kelvin)
+        ls.set_setpoint(kelvin)
+        say = status_cb or (lambda m: None)
+        t0 = time.time()
+        in_band_since = None
+        temp = math.nan
+        while True:
+            if abort is not None and abort():
+                raise RuntimeError("Temperature wait stopped by user")
+            temp = ls.read_temperature()
+            now = time.time()
+            if math.isfinite(temp) and abs(temp - kelvin) <= tol:
+                in_band_since = in_band_since or now
+                if now - in_band_since >= settle:
+                    say(f"Settled at {temp:.3f} K (setpoint {kelvin:g} K).")
+                    return temp
+                say(f"{temp:.3f} K in band, holding {now - in_band_since:.0f}/{settle:.0f} s…")
+            else:
+                in_band_since = None
+                say(f"{temp:.3f} K → setpoint {kelvin:g} K…")
+            if now - t0 > timeout:
+                raise TimeoutError(f"Temperature did not settle at {kelvin:g} K within "
+                                   f"{timeout:.0f} s (last reading {temp:.3f} K)")
+            time.sleep(1.0)
 
     def set_wavelength(self, nm: float):
         self._need("SP2500").set_nm(float(nm))
@@ -276,6 +351,9 @@ class MicroscopeController:
                     raise ValueError("Gate line cut needs a back-gate value for every point")
                 self.gate_line_cut(v, v2, abort)
             a["Gate line cut (TG, BG)"] = _cut
+        if g("Lakeshore") is not None:
+            # Waits for the temperature to settle at every point.
+            a["Temperature (K)"] = lambda v, v2=None, abort=None: self.set_temperature_blocking(v, abort)
         a["dummy"] = lambda v, v2=None, abort=None: None
         return a
 
@@ -416,6 +494,14 @@ class MicroscopeController:
                 btt.rot_1(float(st.get("shg_lcp_rot_1_deg", 167.0)))
                 return (lcp, rcp, lcp - rcp, _div(lcp - rcp, lcp + rcp))
             add("LCP RCP SHG", ["LCP", "RCP", "LCP-RCP", "(LCP-RCP)/(LCP+RCP)"], _shg)
+
+        ls = self.get_instrument("Lakeshore")
+        if ls is not None:
+            add("Temperature", ["T (K)", "heater (%)"],
+                lambda w, a: (ls.read_temperature(), ls.read_heater()))
+            if li is not None:
+                add("deltaR/R and temperature", ["dR", "dR/R", "R", "T (K)"],
+                    lambda w, a: (*_drr(w, a), ls.read_temperature()), {1, 2})
 
         add("random", ["rand1", "rand2", "rand3"],
             lambda w, a: (random.random(), random.random(), 100 * random.random()))

@@ -258,6 +258,49 @@ TOOLS = [
           "Capture one frame from the sample camera and return it as an image so you can see "
           "the sample (works whether or not the live view is on)."),
 
+    _tool("get_focus_settings",
+          "Return the Find Focus tab settings: the line cut (axis X or Y, start position, "
+          "distance and speed in µm, lock-in signal), the Z search (start, rough/fine heights "
+          "and steps in mm), the Z max height and the last result."),
+    _tool("set_focus_settings",
+          "Configure any subset of the Find Focus tab. The cut must cross ONE edge (e.g. an "
+          "electrode edge). All fields optional.",
+          {"cut_axis": {"type": "string", "description": "'X' or 'Y'"},
+           "start_x_um": {"type": "number"}, "start_y_um": {"type": "number"},
+           "cut_distance_um": {"type": "number", "description": "negative cuts the other way"},
+           "cut_speed_um_s": {"type": "number"}, "signal": {"type": "string"},
+           "z_start_mm": {"type": "number"}, "rough_heights": {"type": "integer"},
+           "rough_step_mm": {"type": "number"}, "fine_heights": {"type": "integer"},
+           "fine_step_mm": {"type": "number"}, "settle_s": {"type": "number"},
+           "folder": {"type": "string"}, "filename": {"type": "string"}}),
+    _tool("run_find_focus",
+          "Run the focus search (rough then fine Z, a stage line cut across the edge at each "
+          "height, sigmoid fit, smallest 25-75 % edge width wins) and move Z to the best "
+          "focus. Returns the best Z, the spot size and a picture of the cuts and the "
+          "spot-size-vs-Z curve."),
+    _tool("save_focus", "Save the focus search (spot size vs Z, .txt + .png).",
+          {"filename": {"type": "string"}}),
+
+    _tool("get_temperature_settings",
+          "Return the Temperature tab state (Lakeshore 335): latest temperature (K), heater "
+          "output (%), setpoint, heater range and mode, PID, and the settle rule used by "
+          "'Set and wait' and the 'Temperature (K)' scan axis."),
+    _tool("set_temperature",
+          "Set the temperature setpoint (K) and WAIT until the sample has settled there "
+          "(within the settle tolerance for the settle time). Can take many minutes.",
+          {"kelvin": {"type": "number"}}, ["kelvin"]),
+    _tool("set_temperature_settings",
+          "Change heater range ('off','low','medium','high'), heater mode ('closed loop' or "
+          "'manual' with manual_output_percent), PID ([P, I, D]) and/or the settle rule. "
+          "All fields optional.",
+          {"heater_range": {"type": "string"}, "heater_mode": {"type": "string"},
+           "manual_output_percent": {"type": "number"},
+           "pid": {"type": "array", "items": {"type": "number"}},
+           "settle_tolerance_k": {"type": "number"}, "settle_time_s": {"type": "number"},
+           "settle_timeout_s": {"type": "number"}}),
+    _tool("save_temperature_log", "Save the recorded temperature/heater log to a .txt file.",
+          {"filename": {"type": "string"}}),
+
     _tool("get_log", "Return the last N controller log lines.",
           {"last_n": {"type": "integer", "default": 20}}),
 ]
@@ -396,6 +439,30 @@ def dispatch(controller: MicroscopeController, name: str, args: dict, tabs: dict
                 if b64 is None:
                     return {"error": "Could not capture a frame (no camera?)"}
                 return _image_result(b64, {"status": "Camera frame captured."})
+
+            case "get_focus_settings":
+                return tab("find_focus", "Find Focus").get_settings()
+            case "set_focus_settings":
+                return _settings_result(tab("find_focus", "Find Focus").apply_settings(args), args)
+            case "run_find_focus":
+                res = tab("find_focus", "Find Focus").run_find_focus_blocking()
+                if "error" in res:
+                    return res
+                png = res.pop("png_b64")
+                return _image_result(png, res)
+            case "save_focus":
+                return {"status": "saved", "path": tab("find_focus", "Find Focus")
+                        .save_data(args.get("filename") or None)}
+
+            case "get_temperature_settings":
+                return tab("temperature", "Temperature").get_settings()
+            case "set_temperature":
+                return tab("temperature", "Temperature").set_temperature_blocking(float(args["kelvin"]))
+            case "set_temperature_settings":
+                return _settings_result(tab("temperature", "Temperature").apply_settings(args), args)
+            case "save_temperature_log":
+                return {"status": "saved", "path": tab("temperature", "Temperature")
+                        .save_data(args.get("filename") or None)}
 
             case "get_log":
                 return {"log": controller.get_log(int(args.get("last_n", 20)))}

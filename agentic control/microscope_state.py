@@ -31,6 +31,9 @@ DEFAULTS = {
     "y_origin_um": 0.0,
     # MLJ050 objective / sample Z stage
     "z_pos_mm": 0.0,
+    # Highest Z the program may move to. Depends on how the instrument is set
+    # up — set it in the Instrument Controls tab. 48 mm is the stage's travel.
+    "z_max_mm": 48.0,
     # SP2500
     "wavelength_nm": 0.0,
     # BTT rotation mounts
@@ -64,6 +67,14 @@ DEFAULTS = {
     "led_brightness": None,
     "motor_a_net_steps": 0,
     "motor_b_net_steps": 0,
+    # Lakeshore 335 temperature control
+    "temp_setpoint_k": None,
+    "heater_range": None,
+    "heater_mode": None,
+    "temp_pid": None,
+    "temp_tolerance_k": 0.5,      # a temperature scan axis waits until |T - setpoint|
+    "temp_settle_s": 30.0,        # stays within the tolerance this long...
+    "temp_timeout_s": 1800.0,     # ...or gives up after this long
 }
 
 

@@ -225,6 +225,7 @@ class OneDScanTab(QWidget):
             raise ValueError("The axis has no points.")
         if p["n_avg"] < 1:
             raise ValueError("Averages must be at least 1.")
+        self.controller.validate_axis_values(axis, xs)     # e.g. Z above the max height
         p.update({"axis": axis, "measurement": meas, "xs": xs,
                   "custom": self.custom.isChecked(), "interleave": self.interleave.isChecked(),
                   "align": self.align_chk.isChecked()})
@@ -241,7 +242,7 @@ class OneDScanTab(QWidget):
         try:
             p = self._collect()
         except ValueError as e:
-            QMessageBox.warning(self, "Input error", str(e))
+            QMessageBox.warning(self, "Refused" if str(e).startswith("Refused") else "Input error", str(e))
             return
         self._thread = threading.Thread(target=self._run, args=(p,), daemon=True)
         self._thread.start()

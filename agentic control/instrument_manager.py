@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import time
 
-from drivers import ESP301, Lockins, SR400, SP2500, BTT, MLJ050, Keithley2400, Arduino
+from drivers import (ESP301, Lockins, SR400, SP2500, BTT, MLJ050, Keithley2400, Arduino,
+                     Lakeshore335)
 
 # name: (enabled, port/address, description)
 # Set enabled to False for hardware that is not installed: it is then listed as
@@ -33,6 +34,7 @@ INSTRUMENTS = {
     "SR400":    (True, "GPIB0::23::INSTR", "SR400 photon counter"),
     "TopGate":  (True, "GPIB0::24::INSTR", "Keithley 2400 top gate"),
     "BackGate": (True, "GPIB0::22::INSTR", "Keithley 2400 back gate"),
+    "Lakeshore": (True, "GPIB0::12::INSTR", "Lakeshore 335 temperature controller"),
 }
 
 
@@ -91,6 +93,7 @@ class InstrumentManager:
         self._open("SR400",    gpib(lambda a: SR400.SR400(s, rm, a)))
         self._open("TopGate",  gpib(lambda a: Keithley2400.Keithley2400(s, a, "top_gate", rm)))
         self._open("BackGate", gpib(lambda a: Keithley2400.Keithley2400(s, a, "back_gate", rm)))
+        self._open("Lakeshore", gpib(lambda a: Lakeshore335.Lakeshore335(s, rm, a)))
         self.print_report()
 
     def print_report(self):

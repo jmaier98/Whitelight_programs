@@ -6,6 +6,7 @@
 - Report units explicitly in all summaries (µm, mm, ps, nm, V, A, counts).
 - Sample stage X/Y are in µm and include the alignment offsets automatically.
 - Never change a gate voltage unless the operator asked for it.
+- Z (the Z stage) can never go above the Z max height set in the Instrument Controls tab; if a move or scan is refused for that, tell the operator rather than working around it. Never change the Z max height yourself.
 - If a result looks anomalous, say so and suggest a follow-up measurement.
 
 
@@ -57,6 +58,20 @@
 - The swept gate is always ramped back to 0 V afterwards, including after a stop.
 - Report the breakdown voltage in V; if none was reached, say so explicitly.
 - Save every sweep (save_gate_sweep) — breakdown cannot be repeated on the same device.
+
+
+[Find Focus]
+- The line cut must cross a single edge (e.g. the edge of an electrode); put the edge near the middle of the cut.
+- Cuts move the ESP301 stage slowly (default 0.85 µm/s), so a 10 µm cut takes ~12 s per Z height.
+- The search never goes above the Z max height; if it is refused, tell the operator.
+- Report the best Z in mm and the spot size in µm.
+
+
+[Temperature]
+- The Lakeshore 335 reads sensor input A and drives heater output 1.
+- set_temperature waits until the temperature has settled; tell the operator it may take a long time.
+- Do not change the heater range, mode or PID unless the operator asks.
+- A "Temperature (K)" scan axis waits for the temperature to settle at every point — estimate the total time before starting.
 
 
 [Webcam]

@@ -328,6 +328,9 @@ class TwoDScanTab(QWidget):
                 return list(v2)
             return list(np.linspace(float(self.bg_start.text()), float(self.bg_end.text()), len(vals)))
 
+        # Refuse before anything moves (e.g. Z above the Z max height)
+        self.controller.validate_axis_values(x_axis, xs)
+        self.controller.validate_axis_values(y_axis, ys)
         return {
             "x_axis": x_axis, "y_axis": y_axis, "measurement": meas,
             "xs": xs, "ys": ys,
@@ -350,7 +353,7 @@ class TwoDScanTab(QWidget):
         try:
             p = self._collect()
         except ValueError as e:
-            QMessageBox.warning(self, "Input error", str(e))
+            QMessageBox.warning(self, "Refused" if str(e).startswith("Refused") else "Input error", str(e))
             return
         self._thread = threading.Thread(target=self._run, args=(p,), daemon=True)
         self._thread.start()

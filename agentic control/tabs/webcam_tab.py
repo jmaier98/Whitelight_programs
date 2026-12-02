@@ -3,7 +3,7 @@
 Webcam — watch the sample camera while moving the spot.
 
   * camera (DirectShow, mirrored and rotated like the old arduino program),
-    with an optional centre crosshair
+    with a crosshair you can move (click or drag on the image; "Centre" resets it)
   * sample stage X / Y (ESP301, µm — this microscope has no galvo; the stage
     is what moves the spot) and the Z stage (MLJ050, mm): jog buttons with a
     choice of step, absolute Go boxes, and keyboard jogging
@@ -21,13 +21,14 @@ from __future__ import annotations
 import base64
 import threading
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QDoubleValidator, QImage, QIntValidator, QPixmap
+from PyQt6.QtCore import QPointF, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QDoubleValidator, QImage, QIntValidator, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QGroupBox, QPushButton,
     QLineEdit, QLabel, QSlider, QMessageBox, QComboBox, QCheckBox, QScrollArea, QFrame,
 )
 
+from controller import ZLimitError
 from helpers.scan_common import compact_controls
 
 TAB_NAME = "Webcam"
@@ -72,16 +73,23 @@ def _open_camera():
     return cv2.VideoCapture(CAMERA_INDEX, cv2.CAP_DSHOW)
 
 
-def _prepare_frame(frame, crosshair: bool = False):
-    """Mirror, rotate 90° CCW, convert BGR→RGB (as the old program did)."""
+def _prepare_frame(frame, crosshair=None):
+    """Mirror, rotate 90° CCW, convert BGR→RGB (as the old program did).
+
+    crosshair: None, or (fx, fy) — the crosshair position as fractions of the
+    image width / height (0.5, 0.5 = centre).
+    """
     import cv2
     frame = cv2.flip(frame, 1)
     frame = cv2.rotate(frame, cv2.ROTATE_90_COUNTERCLOCKWISE)
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    if crosshair:
+    if crosshair is not None:
         h, w = rgb.shape[:2]
-        cv2.line(rgb, (w // 2, 0), (w // 2, h), (255, 60, 60), 1)
-        cv2.line(rgb, (0, h // 2), (w, h // 2), (255, 60, 60), 1)
+        cx = int(round(min(max(crosshair[0], 0.0), 1.0) * (w - 1)))
+        cy = int(round(min(max(crosshair[1], 0.0), 1.0) * (h - 1)))
+        cv2.line(rgb, (cx, 0), (cx, h), (255, 60, 60), 1)
+        cv2.line(rgb, (0, cy), (w, cy), (255, 60, 60), 1)
+        cv2.circle(rgb, (cx, cy), 6, (255, 60, 60), 1)
     return rgb
 
 
@@ -166,14 +174,24 @@ class WebcamTab(QWidget):
         self.cam_lbl.setObjectName("camera")
         self.cam_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.cam_lbl.setMinimumSize(480, 480)
-        self.cam_lbl.mousePressEvent = lambda e: self.setFocus()
+        self.cam_lbl.setToolTip("Click or drag on the image to move the crosshair.")
+        # Clicking also gives the tab keyboard focus for arrow-key jogging.
+        self.cam_lbl.mousePressEvent = self._cam_mouse
+        self.cam_lbl.mouseMoveEvent = self._cam_mouse
+        self.cam_lbl.mouseReleaseEvent = lambda e: self.controller.save_state()
+        pos = st.get("webcam_crosshair_pos") or [0.5, 0.5]
+        self.cross_pos = (float(pos[0]), float(pos[1]))
         self.cam_btn = QPushButton("Camera on")
         self.cam_btn.clicked.connect(self.toggle_camera)
-        self.cross_chk = QCheckBox("Centre crosshair")
+        self.cross_chk = QCheckBox("Crosshair")
         self.cross_chk.setChecked(bool(st.get("webcam_crosshair", True)))
         self.cross_chk.stateChanged.connect(lambda v: st.__setitem__("webcam_crosshair", bool(v)))
+        centre_btn = QPushButton("Centre")
+        centre_btn.setToolTip("Put the crosshair back in the middle of the image.")
+        centre_btn.clicked.connect(lambda: self.set_crosshair(0.5, 0.5))
         cam_row = QHBoxLayout()
-        cam_row.addWidget(self.cam_btn); cam_row.addWidget(self.cross_chk); cam_row.addStretch(1)
+        cam_row.addWidget(self.cam_btn); cam_row.addWidget(self.cross_chk)
+        cam_row.addWidget(centre_btn); cam_row.addStretch(1)
         cam_row.addWidget(QLabel("Keys: arrows = X/Y, PgUp/PgDn = Z, Shift = 10×"))
         left = QVBoxLayout()
         left.addWidget(self.cam_lbl, 1)
@@ -318,16 +336,29 @@ class WebcamTab(QWidget):
         step = self._step(axis) if step is None else abs(float(step))
         target = self.mover.current(axis) + self._sign(axis, sign) * step * count
         if axis == "z":
-            target = min(max(target, Z_LIMITS_MM[0]), Z_LIMITS_MM[1])
+            # Bottom of travel: stop there. The top is NOT clamped — a move above the
+            # Z max height is refused (and reported) instead of silently shortened.
+            target = max(target, Z_LIMITS_MM[0])
         return target
 
     def _available(self, axis: str) -> bool:
         return self.has_z if axis == "z" else self.has_xy
 
+    def _refuse(self, msg: str):
+        self.status_lbl.setText(msg)
+        QMessageBox.warning(self, "Move refused", msg)
+
     def _jog_clicked(self, axis: str, sign: int, count: int = 1):
         if not self._available(axis):
             return
-        self.mover.go(axis, self._target_for_jog(axis, sign, count))
+        target = self._target_for_jog(axis, sign, count)
+        if axis == "z":
+            try:
+                self.controller.check_z(target)
+            except ZLimitError as e:
+                self._refuse(str(e))
+                return
+        self.mover.go(axis, target)
         self._refresh()
 
     def _go_xy(self):
@@ -344,8 +375,13 @@ class WebcamTab(QWidget):
             z = float(self.z_go.text())
         except ValueError:
             return
-        if not Z_LIMITS_MM[0] <= z <= Z_LIMITS_MM[1]:
-            self.status_lbl.setText(f"Z must be within {Z_LIMITS_MM[0]}–{Z_LIMITS_MM[1]} mm.")
+        if z < Z_LIMITS_MM[0]:
+            self.status_lbl.setText(f"Z cannot go below {Z_LIMITS_MM[0]} mm.")
+            return
+        try:
+            self.controller.check_z(z)
+        except ZLimitError as e:
+            self._refuse(str(e))
             return
         self.mover.go("z", z)
         self._refresh()
@@ -387,7 +423,8 @@ class WebcamTab(QWidget):
             t = self.mover.target.get(axis)
             return f"{v:.4f} {unit}" + (f" → {t:.4f}" if t is not None else "")
         busy = " (moving…)" if self.mover.busy() else ""
-        self.pos_lbl.setText(f"X {fmt('x', 'µm')}\nY {fmt('y', 'µm')}\nZ {fmt('z', 'mm')}{busy}")
+        self.pos_lbl.setText(f"X {fmt('x', 'µm')}\nY {fmt('y', 'µm')}\nZ {fmt('z', 'mm')}{busy}\n"
+                             f"Z max height {self.controller.z_max():g} mm")
         st = self.state.settings
         f = lambda v: "unknown" if v is None else str(v)
         self.state_lbl.setText(
@@ -454,6 +491,7 @@ class WebcamTab(QWidget):
                 if self._cap is not None:
                     self._cap.release()
                     self._cap = None
+            self._raw_frame = None
             self.cam_lbl.clear(); self.cam_lbl.setText("Camera off — press “Camera on”")
             self.cam_btn.setText("Camera on")
             return
@@ -475,12 +513,62 @@ class WebcamTab(QWidget):
         if not ok:
             return
         self._last_rgb = _prepare_frame(frame)
-        rgb = _prepare_frame(frame, self.cross_chk.isChecked())
+        self._raw_frame = frame
+        self._show_frame()
+
+    def _show_frame(self):
+        """Draw the latest frame (with the crosshair) into the camera label."""
+        frame = getattr(self, "_raw_frame", None)
+        if frame is None:
+            return
+        rgb = _prepare_frame(frame)
         h, w, _ = rgb.shape
         img = QImage(rgb.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
-        self.cam_lbl.setPixmap(QPixmap.fromImage(img).scaled(
+        pm = QPixmap.fromImage(img).scaled(
             self.cam_lbl.size(), Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.FastTransformation))
+            Qt.TransformationMode.FastTransformation)
+        if self.cross_chk.isChecked():
+            # Drawn after scaling so the lines stay visible at any window size
+            # (a 1-px line in the full image can vanish when it is shrunk).
+            p = QPainter(pm)
+            p.setPen(QPen(QColor(255, 60, 60), 2))
+            cx = self.cross_pos[0] * (pm.width() - 1)
+            cy = self.cross_pos[1] * (pm.height() - 1)
+            p.drawLine(QPointF(cx, 0), QPointF(cx, pm.height()))
+            p.drawLine(QPointF(0, cy), QPointF(pm.width(), cy))
+            p.drawEllipse(QPointF(cx, cy), 7, 7)
+            p.end()
+        self.cam_lbl.setPixmap(pm)
+
+    # ── Crosshair ────────────────────────────────────────────────────────────
+
+    def set_crosshair(self, fx: float, fy: float):
+        """Crosshair position as fractions of the image width / height (0.5, 0.5 = centre)."""
+        self.cross_pos = (min(max(float(fx), 0.0), 1.0), min(max(float(fy), 0.0), 1.0))
+        self.state.settings["webcam_crosshair_pos"] = [round(self.cross_pos[0], 4),
+                                                       round(self.cross_pos[1], 4)]
+        self._show_frame()
+
+    def _cam_mouse(self, event):
+        """Click or drag (left button) on the image to move the crosshair."""
+        self.setFocus()
+        if not (event.buttons() & Qt.MouseButton.LeftButton):
+            return
+        pm = self.cam_lbl.pixmap()
+        if pm is None or pm.isNull() or pm.width() == 0:
+            return
+        # The pixmap is centred in the label (aspect ratio kept): map the click
+        # into image fractions, ignoring clicks on the black margins.
+        off_x = (self.cam_lbl.width() - pm.width()) / 2
+        off_y = (self.cam_lbl.height() - pm.height()) / 2
+        p = event.position()
+        fx = (p.x() - off_x) / pm.width()
+        fy = (p.y() - off_y) / pm.height()
+        if event.type() == event.Type.MouseButtonPress and not (0 <= fx <= 1 and 0 <= fy <= 1):
+            return
+        if not self.cross_chk.isChecked():
+            self.cross_chk.setChecked(True)
+        self.set_crosshair(fx, fy)
 
     def capture_frame_b64(self) -> str | None:
         """One frame as base64 PNG (opens the camera briefly if it is off)."""
@@ -516,6 +604,12 @@ class WebcamTab(QWidget):
         sign = -1 if str(direction).strip().startswith("-") else 1
         count = max(1, int(count))
         target = self._target_for_jog(axis, sign, count, step)
+        if axis == "z":
+            try:
+                self.controller.check_z(target)
+            except ZLimitError as e:
+                self.status_sig.emit(str(e))
+                return {"error": str(e)}
         self.mover.go(axis, target)
         while self.mover.busy():
             threading.Event().wait(0.05)
@@ -527,9 +621,11 @@ class WebcamTab(QWidget):
         st = self.state.settings
         return {
             "camera_on": self.camera_on(), "crosshair": self.cross_chk.isChecked(),
+            "crosshair_position": {"x_fraction": self.cross_pos[0], "y_fraction": self.cross_pos[1]},
             "x_um": self.position("x") if self.has_xy else None,
             "y_um": self.position("y") if self.has_xy else None,
             "z_mm": self.position("z") if self.has_z else None,
+            "z_max_mm": self.controller.z_max(),
             "xy_step_um": self.xy_step.currentText(), "z_step_mm": self.z_step.currentText(),
             "invert_x": self.inv_x.isChecked(), "invert_y": self.inv_y.isChecked(),
             "stage_xy_connected": self.has_xy, "z_stage_connected": self.has_z,

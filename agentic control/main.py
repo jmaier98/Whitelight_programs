@@ -40,6 +40,8 @@ from tabs.four_d_scan_tab import FourDScanTab
 from tabs.alignment_tab import AlignmentTab
 from tabs.gate_breakdown_tab import GateBreakdownTab
 from tabs.webcam_tab import WebcamTab
+from tabs.temperature_tab import TemperatureTab
+from tabs.focus_tab import FocusTab
 from tabs.one_d_scan_tab import OneDScanTab
 
 CONTEXT_FILE = Path(__file__).parent / "context.txt"
@@ -477,6 +479,8 @@ class MainWindow(QMainWindow):
             "alignment":      self.alignment_tab,
             "gate_breakdown": self.gate_tab,
             "webcam":         self.webcam_tab,
+            "temperature":    self.temperature_tab,
+            "find_focus":     self.focus_tab,
             "1d_scan":        self.one_d_tab,
         }
         self.agent_panel = AgentPanel(self.controller, self.tabs,
@@ -534,8 +538,14 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.four_d_tab, "4D Scan")
         self.tabs.addTab(self.alignment_tab, "Alignment")
 
+        self.focus_tab = FocusTab(self.controller)
+        self.tabs.addTab(self.focus_tab, "Find Focus")
+
         self.gate_tab = GateBreakdownTab(self.controller)
         self.tabs.addTab(self.gate_tab, "Gate Breakdown")
+
+        self.temperature_tab = TemperatureTab(self.controller)
+        self.tabs.addTab(self.temperature_tab, "Temperature")
 
         self.webcam_tab = WebcamTab(self.controller)
         self.tabs.addTab(self.webcam_tab, "Webcam")
@@ -554,10 +564,11 @@ class MainWindow(QMainWindow):
             self.agent_panel._worker.stop()
             self.agent_panel._worker.wait(3000)
         self.controller.request_stop_all()
-        for t in (self.one_d_tab, self.two_d_tab, self.three_d_tab, self.four_d_tab, self.gate_tab):
+        for t in (self.focus_tab, self.one_d_tab, self.two_d_tab, self.three_d_tab, self.four_d_tab, self.gate_tab):
             if t._thread is not None:
                 t._thread.join(timeout=5)
         self.webcam_tab.close()
+        self.temperature_tab.close()
         self.context_tab.save_if_modified()
         self.state.save()
         try:

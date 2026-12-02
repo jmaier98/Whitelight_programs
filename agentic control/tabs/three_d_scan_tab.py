@@ -240,6 +240,8 @@ class ThreeDScanTab(QWidget):
             bg0, bg1 = float(self.bg_start.text()), float(self.bg_end.text())
         except ValueError as e:
             raise ValueError(f"Range / timing values are not valid: {e}")
+        for k in "XYZ":                                  # e.g. Z above the max height
+            self.controller.validate_axis_values(names[k], vals[k])
         return {
             "axes": names, "vals": vals,
             "vals2": {k: second_values(names[k], vals[k], bg0, bg1) for k in "XYZ"},
@@ -259,7 +261,7 @@ class ThreeDScanTab(QWidget):
         try:
             p = self._collect()
         except ValueError as e:
-            QMessageBox.warning(self, "Input error", str(e))
+            QMessageBox.warning(self, "Refused" if str(e).startswith("Refused") else "Input error", str(e))
             return
         self._thread = threading.Thread(target=self._run, args=(p,), daemon=True)
         self._thread.start()

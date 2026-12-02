@@ -15,8 +15,10 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QDoubleValidator, QFont
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QGroupBox, QPushButton,
-    QLineEdit, QLabel, QScrollArea, QFrame, QTextEdit,
+    QLineEdit, QLabel, QScrollArea, QFrame, QTextEdit, QMessageBox,
 )
+
+from controller import ZLimitError
 
 from helpers.state_header import instrument_state_lines
 
@@ -46,6 +48,7 @@ class InstrumentControlsTab(QWidget):
             ("Delay pos (mm)",               "delay_pos_mm",    c.set_delay_mm,        "ESP"),
             ("Time-zero pos (mm)",           "time_zero_pos_mm", c.set_time_zero,      None),
             ("Z pos (mm)",                   "z_pos_mm",        c.set_z,               "ZStage"),
+            ("Z max height (mm)",            "z_max_mm",        c.set_z_max,           None),
             ("Wavelength (nm)",              "wavelength_nm",   c.set_wavelength,      "SP2500"),
             ("Waveplate angle (°)",          "waveplate_angle_deg", c.set_waveplate,   "BTT"),
             ("Waveplate offset (°)",         "waveplate_offset_deg", c.set_waveplate_offset, "BTT"),
@@ -182,6 +185,8 @@ class InstrumentControlsTab(QWidget):
         def run():
             try:
                 fn()
+            except ZLimitError as e:
+                self.done_sig.emit(str(e))          # starts with "Refused:" → pop-up
             except Exception as e:
                 self.done_sig.emit(f"Error: {e}")
         threading.Thread(target=run, daemon=True).start()
@@ -189,6 +194,8 @@ class InstrumentControlsTab(QWidget):
     def _on_done(self, msg):
         self.status_lbl.setText(msg)
         self._refresh()
+        if msg.startswith("Refused:"):
+            QMessageBox.warning(self, "Move refused", msg)
 
     def _on_control_set(self, label, value):
         if label in self._entries:
